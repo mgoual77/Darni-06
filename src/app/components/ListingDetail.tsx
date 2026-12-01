@@ -6,6 +6,7 @@ import { formatPrice } from '../../utils/formatPrice'
 import { useIsMobile } from '../../hooks/useIsMobile'
 
 interface Listing {
+  user_id?: string | null
   id: string; title: string; description: string; type: string; transaction: string;
   price: number; surface: number; rooms: number | null; bedrooms: number | null;
   bathrooms: number | null; floor: number | null; wilaya: string; commune: string | null;
@@ -150,6 +151,7 @@ export default function ListingDetail() {
         if (error && error.code !== 'PGRST116') setFetchError(true)
         if (!error && data) {
           setListing(data)
+          supabase.from('listing_views').insert({ listing_id: data.id }).then(() => {}, () => {})
           fetchVerifiedUserIds([data.user_id]).then(ids => setSellerVerified(ids.has(data.user_id)))
           if (data.user_id) {
             supabase.from('profiles').select('full_name').eq('id', data.user_id).single()
@@ -211,6 +213,12 @@ export default function ListingDetail() {
   const photos   = extractPhotos(listing.photos)
   const waLink   = buildWA(listing.whatsapp ?? listing.phone)
   const telLink  = buildTel(listing.phone ?? listing.whatsapp)
+  const trackContact = (type: 'whatsapp' | 'call') => {
+    if (!listing.user_id) return
+    supabase.from('contacts')
+      .insert({ listing_id: listing.id, agent_id: listing.user_id, contact_type: type })
+      .then(() => {}, () => {})
+  }
   const location = [listing.quartier, listing.commune, listing.wilaya].filter(Boolean).join(', ')
   const docs     = listing.document_types?.length ? listing.document_types : listing.document_type ? [listing.document_type] : []
   const refCode  = listing.id.slice(0, 8).toUpperCase()
@@ -510,12 +518,12 @@ export default function ListingDetail() {
 
               {/* CTAs */}
               <div style={{ padding: '16px 22px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <a href={waLink} target="_blank" rel="noopener noreferrer"
+                <a href={waLink} target="_blank" rel="noopener noreferrer" onClick={() => trackContact('whatsapp')}
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '13px 0', borderRadius: 10, background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
                   <IcoWA /> WhatsApp
                 </a>
                 {telLink && (
-                  <a href={telLink}
+                  <a href={telLink} onClick={() => trackContact('call')}
                     style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 0', borderRadius: 10, background: 'linear-gradient(135deg, #1B4FD8, #4F46E5)', color: '#fff', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
                     <IcoPhone /> Appeler
                   </a>
@@ -542,11 +550,11 @@ export default function ListingDetail() {
       {isMobile && (
         <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: '#fff', borderTop: `1px solid ${BORDER}`, padding: '10px 16px', display: 'flex', gap: 10, zIndex: 50, boxShadow: '0 -2px 12px rgba(0,0,0,0.08)' }}>
           {telLink && (
-            <a href={telLink} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '13px 0', borderRadius: 10, background: 'linear-gradient(135deg, #1B4FD8, #4F46E5)', color: '#fff', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
+            <a href={telLink} onClick={() => trackContact('call')} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '13px 0', borderRadius: 10, background: 'linear-gradient(135deg, #1B4FD8, #4F46E5)', color: '#fff', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
               <IcoPhone /> Appeler
             </a>
           )}
-          <a href={waLink} target="_blank" rel="noopener noreferrer"
+          <a href={waLink} target="_blank" rel="noopener noreferrer" onClick={() => trackContact('whatsapp')}
             style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '13px 0', borderRadius: 10, background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
             <IcoWA /> WhatsApp
           </a>
