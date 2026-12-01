@@ -9,6 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import Svg, { Path } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
+import { finishAuthFromUrl } from '../lib/authLink';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER } from '../lib/theme';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -66,9 +67,10 @@ export function LoginScreen({ navigation }: any) {
   const signInWithGoogle = async () => {
     setGoogleLoading(true); setError('');
     try {
-      // createURL() renvoie exp://<hôte>/--/ sous Expo Go et darni:// en build natif :
-      // un scheme figé en dur ne reviendrait jamais dans l'app pendant les tests Expo Go.
-      const redirectUrl = Linking.createURL('/');
+      // darni://auth-callback en build natif (exp://… sous Expo Go).
+      // Cette adresse doit figurer dans Supabase > Authentication > URL Configuration > Redirect URLs
+      // (ajouter : darni://**), sinon Google renvoie vers le site web au lieu de l'app.
+      const redirectUrl = Linking.createURL('auth-callback');
       const { data, error: err } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: redirectUrl, skipBrowserRedirect: true },
@@ -80,10 +82,10 @@ export function LoginScreen({ navigation }: any) {
       }
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
       if (result.type === 'success' && result.url) {
-        const { error: sessErr } = await supabase.auth.exchangeCodeForSession(result.url);
-        if (!sessErr) navigation.replace('Main');
-        else setError('Erreur de session. Réessayez.');
-      } else if (result.type === 'cancel') {
+        const ok = await finishAuthFromUrl(result.url);
+        if (ok) navigation.replace('Main');
+        else setError('Retour vers Darni impossible. Réessayez.');
+      } else if (result.type === 'cancel' || result.type === 'dismiss') {
         setError('Connexion annulée.');
       }
     } catch {
@@ -96,7 +98,7 @@ export function LoginScreen({ navigation }: any) {
     if (!email) { setError("Entrez votre email d'abord."); return; }
     setLoading(true); setError(''); setSuccess('');
     const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: Linking.createURL('/reset-password'),
+      redirectTo: Linking.createURL('reset-password'),
     });
     setLoading(false);
     if (err) setError(err.message);
@@ -165,7 +167,7 @@ export function LoginScreen({ navigation }: any) {
         <TouchableOpacity style={styles.googleBtn} onPress={signInWithGoogle} disabled={googleLoading}>
           {googleLoading
             ? <ActivityIndicator color="#444" size="small" />
-            : <><GoogleLogo size={24} /><Text style={styles.googleBtnText}>Continuer avec Google</Text></>}
+            : <><GoogleLogo size={20} /><Text style={styles.googleBtnText}>Continuer avec Google</Text></>}
         </TouchableOpacity>
 
         <View style={styles.separator}>
@@ -230,8 +232,8 @@ const styles = StyleSheet.create({
   logo:          { fontSize: 32, fontWeight: '900', color: BLUE, letterSpacing: -1, marginBottom: 36 },
   title:         { fontSize: 26, fontWeight: '800', color: DARK, marginBottom: 8 },
   subtitle:      { fontSize: 15, color: GRAY, marginBottom: 28 },
-  googleBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1.5, borderColor: BORDER, borderRadius: 12, paddingVertical: 14, marginBottom: 20, gap: 12, elevation: 2 },
-  googleBtnText: { fontSize: 15, fontWeight: '600', color: DARK },
+  googleBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#DADCE0', borderRadius: 12, height: 52, marginBottom: 20, gap: 10 },
+  googleBtnText: { fontSize: 16, fontWeight: '600', color: '#3C4043' },
   separator:     { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 12 },
   separatorLine: { flex: 1, height: 1, backgroundColor: BORDER },
   separatorText: { color: GRAY_LT, fontSize: 13 },

@@ -5,7 +5,9 @@ import {
   ScrollView, ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Linking from 'expo-linking';
 import { supabase } from '../lib/supabase';
+import { finishAuthFromUrl } from '../lib/authLink';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER } from '../lib/theme';
 
 export function ResetPasswordScreen({ navigation }: any) {
@@ -19,14 +21,24 @@ export function ResetPasswordScreen({ navigation }: any) {
   const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
-    // Vérifie qu'on a bien une session active (injectée via le deep link)
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        setSessionReady(true);
-      } else {
-        setError('Lien invalide ou expiré. Recommencez depuis l\'application.');
-      }
-    });
+    let active = true;
+    const check = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+      if (data.session) { setSessionReady(true); setError(''); }
+    };
+    // Lien reçu par e-mail : on établit la session à partir du code qu'il contient.
+    const handleUrl = async (url: string | null) => {
+      if (url && /[?&#](code|access_token)=/.test(url)) await finishAuthFromUrl(url);
+      await check();
+    };
+    Linking.getInitialURL().then(handleUrl);
+    const sub = Linking.addEventListener('url', e => { handleUrl(e.url); });
+    const t = setTimeout(async () => {
+      const { data } = await supabase.auth.getSession();
+      if (active && !data.session) setError("Lien invalide ou expiré. Recommencez depuis l'application.");
+    }, 2500);
+    return () => { active = false; clearTimeout(t); sub.remove(); };
   }, []);
 
   const handleReset = async () => {

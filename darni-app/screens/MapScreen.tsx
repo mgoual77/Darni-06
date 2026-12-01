@@ -86,6 +86,13 @@ export function MapScreen({ navigation, route }: any) {
   const [selected,     setSelected]     = useState<any>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'vente' | 'location'>('all');
   const [reloadKey,    setReloadKey]    = useState(0);
+  // Les marqueurs sont des images : on les laisse se redessiner brièvement après chaque changement.
+  const [tracking,      setTracking]     = useState(true);
+  useEffect(() => {
+    setTracking(true);
+    const t = setTimeout(() => setTracking(false), 600);
+    return () => clearTimeout(t);
+  }, [selected?.id, activeFilter, listings.length, loading]);
 
   useEffect(() => {
     if (listings.length > 0) return;
@@ -162,7 +169,11 @@ export function MapScreen({ navigation, route }: any) {
             latitudeDelta:   0.45,
             longitudeDelta:  0.55,
           }}
-          onPress={() => setSelected(null)}
+          onPress={(e: any) => {
+            // Sur Android, toucher un marqueur déclenche aussi onPress de la carte : on l'ignore.
+            if (e?.nativeEvent?.action === 'marker-press') return;
+            setSelected(null);
+          }}
           showsUserLocation={false}
           showsMyLocationButton={false}
         >
@@ -175,8 +186,16 @@ export function MapScreen({ navigation, route }: any) {
               <Marker
                 key={listing.id}
                 coordinate={coords}
-                onPress={() => setSelected(listing)}
-                tracksViewChanges={false}
+                onPress={(e: any) => {
+                  e?.stopPropagation?.();
+                  setSelected(listing);
+                  mapRef.current?.animateToRegion({
+                    latitude:  coords.latitude - 0.012,
+                    longitude: coords.longitude,
+                    latitudeDelta: 0.06, longitudeDelta: 0.06,
+                  }, 350);
+                }}
+                tracksViewChanges={tracking}
                 zIndex={isSel ? 999 : 1}
                 anchor={{ x: 0.5, y: 0.5 }}
               >
@@ -196,46 +215,40 @@ export function MapScreen({ navigation, route }: any) {
         </MapView>
       )}
 
-      {/* Fiche bien sélectionné */}
+      {/* Fiche bien sélectionné (touchez la fiche pour ouvrir l'annonce) */}
       {selected && !loading && (
-        <View style={[styles.card, { paddingBottom: insets.bottom + 12 }]}>
+        <View style={[styles.card, { bottom: insets.bottom + 14 }]}>
           <TouchableOpacity
-            style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}
             onPress={() => navigation.navigate('ListingDetail', { listing: selected })}
-            activeOpacity={0.85}
+            activeOpacity={0.9}
           >
-            <Image source={{ uri: firstPhoto(selected) }} style={styles.cardThumb} resizeMode="cover" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardPrice}>{smartPrice(selected.price, selected.transaction)}</Text>
-              <Text style={styles.cardType}>
-                {selected.type?.charAt(0).toUpperCase() + selected.type?.slice(1)}
-                {selected.transaction === 'location' ? ' · Location' : ' · Vente'}
-              </Text>
-              <Text style={styles.cardLoc} numberOfLines={1}>
-                {[selected.commune, selected.wilaya].filter(Boolean).join(', ')}
-              </Text>
-              {(selected.surface || selected.bedrooms) && (
-                <Text style={styles.cardSpecs}>
-                  {[
-                    selected.surface   ? `${selected.surface} m²`   : null,
-                    selected.bedrooms  ? `${selected.bedrooms} ch`  : null,
-                  ].filter(Boolean).join(' · ')}
+            <Image source={{ uri: firstPhoto(selected) }} style={styles.cardPhoto} resizeMode="cover" />
+            <View style={styles.cardBody}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardPrice}>{smartPrice(selected.price, selected.transaction)}</Text>
+                <Text style={styles.cardType} numberOfLines={1}>
+                  {(selected.type ? selected.type.charAt(0).toUpperCase() + selected.type.slice(1) : 'Bien')}
+                  {selected.transaction === 'location' ? ' · Location' : ' · Vente'}
+                  {[selected.surface ? ` · ${selected.surface} m²` : '', selected.bedrooms ? ` · ${selected.bedrooms} ch` : ''].join('')}
                 </Text>
-              )}
-            </View>
-            <View style={styles.voirBtn}>
-              <Text style={styles.voirBtnText}>Voir</Text>
+                <Text style={styles.cardLoc} numberOfLines={1}>
+                  {[selected.commune, selected.wilaya].filter(Boolean).join(', ')}
+                </Text>
+              </View>
+              <View style={styles.voirBtn}>
+                <Text style={styles.voirBtnText}>Voir</Text>
+              </View>
             </View>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.closeCard} onPress={() => setSelected(null)}>
-            <Text style={{ color: GRAY, fontSize: 18, lineHeight: 20 }}>✕</Text>
+          <TouchableOpacity style={styles.closeCard} onPress={() => setSelected(null)} hitSlop={10}>
+            <Text style={{ color: '#fff', fontSize: 16, lineHeight: 18, fontWeight: '700' }}>✕</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {/* Bouton recentrer */}
       <TouchableOpacity
-        style={[styles.recenterBtn, { bottom: selected ? 160 : insets.bottom + 20 }]}
+        style={[styles.recenterBtn, { bottom: selected ? insets.bottom + 250 : insets.bottom + 20 }]}
         onPress={() => mapRef.current?.animateToRegion({
           latitude: 36.73, longitude: 3.10,
           latitudeDelta: 0.45, longitudeDelta: 0.55,
@@ -274,22 +287,20 @@ const styles = StyleSheet.create({
   bubbleText:    { color: '#fff', fontSize: 11, fontWeight: '800' },
   bubbleTextSel: { color: '#fff' },
 
-  /* Fiche bien */
+  /* Fiche bien (carte flottante, style Airbnb) */
   card: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20, borderTopRightRadius: 20,
-    paddingHorizontal: 16, paddingTop: 14,
-    shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 12, elevation: 12,
+    position: 'absolute', left: 14, right: 14,
+    backgroundColor: '#fff', borderRadius: 18, overflow: 'hidden',
+    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, elevation: 12,
   },
-  cardThumb:  { width: 80, height: 80, borderRadius: 10 },
-  cardPrice:  { fontSize: 16, fontWeight: '900', color: BLUE, marginBottom: 2 },
+  cardPhoto:  { width: '100%', height: 140, backgroundColor: '#E5E7EB' },
+  cardBody:   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  cardPrice:  { fontSize: 18, fontWeight: '900', color: BLUE, marginBottom: 2 },
   cardType:   { fontSize: 13, fontWeight: '600', color: DARK, marginBottom: 2 },
-  cardLoc:    { fontSize: 12, color: GRAY, marginBottom: 2 },
-  cardSpecs:  { fontSize: 11, color: '#9CA3AF' },
-  voirBtn:    { backgroundColor: BLUE, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  cardLoc:    { fontSize: 12, color: GRAY },
+  voirBtn:    { backgroundColor: BLUE, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9 },
   voirBtnText:{ color: '#fff', fontSize: 13, fontWeight: '700' },
-  closeCard:  { position: 'absolute', top: 14, right: 16, padding: 4 },
+  closeCard:  { position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
 
   recenterBtn: {
     position: 'absolute', right: 16,
