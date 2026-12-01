@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { GooglePlacesAutocomplete } from 'react-native-google-places-autocomplete';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 import { WILAYAS } from '../lib/wilayas';
@@ -118,7 +119,11 @@ function LoginRequiredScreen({ navigation }: { navigation: any }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.loginRequired, { paddingTop: insets.top + 40 }]}>
-      <Text style={{ fontSize: 40, marginBottom: 16 }}>⊕</Text>
+      <View style={styles.loginIcon}>
+        <Svg width={44} height={44} viewBox="0 0 24 24" fill="none">
+          <Path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1v-7.5Z" stroke="#fff" strokeWidth={1.8} strokeLinejoin="round" />
+        </Svg>
+      </View>
       <Text style={styles.loginTitle}>Connectez-vous pour publier</Text>
       <Text style={styles.loginSub}>
         Créez un compte gratuit pour publier vos annonces et les gérer facilement.
@@ -129,7 +134,7 @@ function LoginRequiredScreen({ navigation }: { navigation: any }) {
       </TouchableOpacity>
       <TouchableOpacity style={{ marginTop: 14 }}
         onPress={() => navigation.navigate('Accueil')}>
-        <Text style={{ color: GRAY, fontSize: 14 }}>Continuer sans compte</Text>
+        <Text style={{ color: GRAY, fontSize: 14 }}>Retour à l&apos;accueil</Text>
       </TouchableOpacity>
     </View>
   );
@@ -560,6 +565,7 @@ const styles = StyleSheet.create({
   paywallNote:     { fontSize: 11, color: GRAY_LT, textAlign: 'center' },
 
   loginRequired: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 24, alignItems: 'center' },
+  loginIcon:     { width: 88, height: 88, borderRadius: 24, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   loginTitle:    { fontSize: 22, fontWeight: '800', color: DARK, marginBottom: 12, textAlign: 'center' },
   loginSub:      { fontSize: 15, color: GRAY, textAlign: 'center', lineHeight: 22, marginBottom: 32 },
   loginBtn:      { backgroundColor: BLUE, borderRadius: 12, paddingVertical: 15, paddingHorizontal: 40, alignItems: 'center' },
