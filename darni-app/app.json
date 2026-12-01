@@ -12,11 +12,6 @@
     },
     "android": {
       "versionCode": 4,
-      "config": {
-        "googleMaps": {
-          "apiKey": "AIzaSyCbCrbbocArzRzzr0MYohUw6h0goJEhKlc"
-        }
-      },
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -34,6 +34,18 @@ export function ListingDetailScreen({ route, navigation }: any) {
       .then(({ data }) => setSellerPro(!!data && data.length > 0));
   }, [listing.user_id]);
 
+  useEffect(() => {
+    if (!listing.id) return;
+    supabase.from('listing_views').insert({ listing_id: listing.id }).then(() => {}, () => {});
+  }, [listing.id]);
+
+  const trackContact = (type: 'whatsapp' | 'call') => {
+    if (!listing.user_id || !listing.id) return;
+    supabase.from('contacts')
+      .insert({ listing_id: listing.id, agent_id: listing.user_id, contact_type: type })
+      .then(() => {}, () => {});
+  };
+
   const waLink = buildWA(listing.whatsapp ?? listing.phone);
   const telLink = buildTel(listing.phone ?? listing.whatsapp);
   const location = [listing.quartier, listing.commune, listing.wilaya].filter(Boolean).join(', ');
@@ -259,11 +271,11 @@ export function ListingDetailScreen({ route, navigation }: any) {
           <Text style={styles.emailBtnText}>Email</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.callBtn}
-          onPress={() => telLink && Linking.openURL(telLink)}>
+          onPress={() => { if (telLink) { trackContact('call'); Linking.openURL(telLink); } }}>
           <Text style={styles.callBtnText}>Appeler</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.waBtn}
-          onPress={() => waLink && Linking.openURL(waLink)}>
+          onPress={() => { if (waLink) { trackContact('whatsapp'); Linking.openURL(waLink); } }}>
           <Text style={styles.waBtnText}>WhatsApp</Text>
         </TouchableOpacity>
       </View>
