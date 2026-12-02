@@ -17,53 +17,64 @@ const { width: W } = Dimensions.get('window');
 type ContentKey = 'about' | 'cgu' | 'privacy' | 'contact';
 
 /* ────────────────────────────────────────────
-   TEXTES CGU / PRIVACY / CONTACT (inchangés)
+   TEXTES CGU / PRIVACY / CONTACT
 ──────────────────────────────────────────── */
 const TEXT_CONTENT: Record<Exclude<ContentKey,'about'>, { title: string; body: string }> = {
   cgu: {
     title: "Conditions d'utilisation",
-    body: `Dernière mise à jour : juin 2025
+    body: `Dernière mise à jour : décembre 2026
 
 1. ACCEPTATION DES CONDITIONS
 En utilisant l'application Darni, vous acceptez les présentes conditions d'utilisation.
 
 2. UTILISATION DU SERVICE
-Darni est une plateforme de mise en relation immobilière. Les annonces publiées sont sous la responsabilité de leurs auteurs.
+Darni est une plateforme de mise en relation immobilière. Darni n'est pas partie aux transactions : les annonces publiées sont sous la responsabilité de leurs auteurs.
 
 3. CONTENU DES ANNONCES
-Les utilisateurs s'engagent à publier des annonces exactes et conformes à la réalité. Darni se réserve le droit de supprimer tout contenu inapproprié.
+Les utilisateurs s'engagent à publier des annonces exactes, conformes à la réalité, avec des photos et des informations dont ils ont le droit de disposer. Il est interdit de publier le contenu d'un tiers sans son autorisation, de fausses annonces ou des annonces trompeuses. Darni peut supprimer tout contenu inapproprié et suspendre un compte en cas d'abus.
 
-4. LIMITATION DES ANNONCES GRATUITES
-Chaque utilisateur peut publier jusqu'à 5 annonces gratuitement. Au-delà, un abonnement Pro est requis.
+4. ANNONCES GRATUITES ET OFFRES PAYANTES
+Chaque utilisateur peut publier jusqu'à 5 annonces gratuitement. Au-delà, un abonnement Pro sera requis.
+L'option « Booster » met une annonce en avant (page d'accueil et début des résultats) pendant 30 jours. Elle est gratuite pendant la période de lancement. Si elle devient payante, le prix vous sera clairement indiqué avant tout paiement.
 
-5. PROPRIÉTÉ INTELLECTUELLE
+5. SIGNALEMENT
+Vous pouvez signaler une annonce depuis sa fiche. Darni examine les signalements et peut retirer les annonces concernées.
+
+6. SUPPRESSION DE COMPTE
+Vous pouvez supprimer votre compte à tout moment depuis Paramètres > Supprimer mon compte. Vos annonces sont alors supprimées définitivement.
+
+7. PROPRIÉTÉ INTELLECTUELLE
 Le contenu de l'application Darni (logo, design, code) est protégé par les droits de propriété intellectuelle.
 
-6. MODIFICATION DES CONDITIONS
-Darni peut modifier ces conditions à tout moment. Les utilisateurs seront notifiés des changements importants.`,
+8. MODIFICATION DES CONDITIONS
+Darni peut modifier ces conditions. Les changements importants seront signalés dans l'application.`,
   },
   privacy: {
     title: 'Politique de confidentialité',
-    body: `Dernière mise à jour : juin 2025
+    body: `Dernière mise à jour : décembre 2026
 
 1. DONNÉES COLLECTÉES
-• Email et informations de profil (inscription)
-• Données de navigation et recherches
-• Contenu des annonces publiées
+• Email, nom et photo de profil (inscription, y compris via Google)
+• Téléphone / WhatsApp que vous renseignez
+• Contenu des annonces publiées (photos, description, localisation)
+• Statistiques de consultation de vos annonces et de contacts reçus
 
-2. UTILISATION DES DONNÉES
+2. VISIBILITÉ
+Le numéro de téléphone ou WhatsApp que vous indiquez dans une annonce est visible par les visiteurs de Darni, afin qu'ils puissent vous contacter.
+
+3. UTILISATION DES DONNÉES
 • Gérer votre compte et vos annonces
-• Améliorer nos services et recommandations
-• Vous envoyer des notifications pertinentes
+• Mettre en relation acheteurs, locataires et vendeurs
+• Améliorer nos services
 
-3. PARTAGE DES DONNÉES
-Darni ne vend jamais vos données personnelles. Elles peuvent être partagées avec des prestataires techniques (Supabase, Google).
+4. PARTAGE DES DONNÉES
+Darni ne vend jamais vos données personnelles. Elles sont partagées uniquement avec nos prestataires techniques (Supabase pour la base de données et l'authentification, Google pour la connexion et les cartes, Vercel pour l'hébergement du site) et, lorsque les offres payantes seront ouvertes, avec notre prestataire de paiement. Elles peuvent aussi être communiquées aux autorités si la loi l'exige.
 
-4. SÉCURITÉ
-Vos données sont stockées de manière sécurisée sur des serveurs chiffrés.
+5. SÉCURITÉ
+Les échanges avec nos serveurs sont chiffrés (HTTPS/TLS).
 
-5. VOS DROITS
-Vous pouvez demander la suppression de votre compte à tout moment : support@darni.app`,
+6. VOS DROITS ET SUPPRESSION
+Vous pouvez supprimer votre compte et toutes vos données à tout moment depuis Paramètres > Supprimer mon compte. Pour accéder à vos données, les corriger ou nous poser une question : support@darni.app`,
   },
   contact: {
     title: 'Nous contacter',

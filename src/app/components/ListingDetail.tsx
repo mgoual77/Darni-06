@@ -173,6 +173,13 @@ export default function ListingDetail() {
           setMeta('og:image',       photo,                true)
           setMeta('og:url',         window.location.href, true)
           setMeta('og:type',        'website',            true)
+          let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null
+          if (!canonical) {
+            canonical = document.createElement('link')
+            canonical.rel = 'canonical'
+            document.head.appendChild(canonical)
+          }
+          canonical.href = `https://darni.app/listing/${data.id}`
           setMeta('twitter:card',        'summary_large_image')
           setMeta('twitter:title',       seoTitle)
           setMeta('twitter:description', seoDesc)
