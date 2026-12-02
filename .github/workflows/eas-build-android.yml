@@ -1,0 +1,39 @@
+# Lance un build Android sur EAS à la demande (GitHub > Actions > "Build Android (EAS)" > Run workflow).
+# Prérequis : secret de dépôt EXPO_TOKEN (expo.dev > Account settings > Access tokens).
+name: Build Android (EAS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Profil EAS : preview = APK à installer sur ton téléphone, production = pour le Play Store"
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: darni-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: darni-app/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # --no-wait : le build tourne sur les serveurs d'Expo, le lien de suivi apparaît dans les logs
+      - run: eas build --platform android --profile ${{ inputs.profile }} --non-interactive --no-wait
