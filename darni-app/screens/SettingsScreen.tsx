@@ -46,16 +46,39 @@ export function SettingsScreen({ navigation }: any) {
     Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)
       .catch(() => Alert.alert('Erreur', `Écrivez-nous à ${SUPPORT_EMAIL}.`));
 
+  const [deleting, setDeleting] = useState(false);
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('not_authenticated');
+      // 1. Photos des annonces (dossier = id de l'utilisateur)
+      const { data: files } = await supabase.storage.from('listing-photos').list(user.id, { limit: 1000 });
+      if (files && files.length > 0) {
+        await supabase.storage.from('listing-photos').remove(files.map(f => `${user.id}/${f.name}`));
+      }
+      // 2. Compte + annonces, favoris, profil (suppression en cascade côté serveur)
+      const { error } = await supabase.rpc('delete_my_account');
+      if (error) throw error;
+      await supabase.auth.signOut().catch(() => {});
+      Alert.alert('Compte supprimé', 'Votre compte et vos annonces ont été supprimés définitivement.');
+      navigation.navigate('Main', { screen: 'Accueil' });
+    } catch {
+      Alert.alert('Erreur', `La suppression a échoué. Réessayez, ou écrivez-nous à ${SUPPORT_EMAIL}.`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const requestDeletion = () => {
+    if (deleting) return;
     Alert.alert(
-      'Supprimer mon compte',
-      'Votre compte et toutes vos annonces seront supprimés définitivement. Nous vous répondrons sous 72 h.',
+      'Supprimer mon compte ?',
+      'Votre compte, vos annonces, vos photos et vos favoris seront supprimés définitivement. Cette action est irréversible.',
       [
         { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Envoyer la demande', style: 'destructive',
-          onPress: () => mail('Demande de suppression de compte Darni', `Bonjour,\n\nMerci de supprimer mon compte Darni associé à l'adresse : ${email}.\n`),
-        },
+        { text: 'Supprimer définitivement', style: 'destructive', onPress: deleteAccount },
       ],
     );
   };
@@ -104,7 +127,8 @@ export function SettingsScreen({ navigation }: any) {
 
         <Text style={styles.section}>Zone sensible</Text>
         <View style={styles.card}>
-          <Row icon="🗑" label="Supprimer mon compte" danger onPress={requestDeletion} />
+          <Row icon="🗑" label={deleting ? 'Suppression en cours…' : 'Supprimer mon compte'}
+            sublabel="Supprime aussi vos annonces, de façon définitive" danger onPress={requestDeletion} />
         </View>
 
         <Text style={styles.version}>darni · Version {version}</Text>

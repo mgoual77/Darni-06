@@ -308,7 +308,8 @@ export function PostScreen({ navigation }: any) {
       const shareText = `${title} — ${formatPriceLabel(form.price)}${form.transaction === 'location' ? '/mois' : ''} · ${place}\nVoir l'annonce sur Darni : https://darni.app`;
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
       const reset = () => { setStep(0); setPhotos([]); setForm({ ...EMPTY_FORM, phone: form.phone, whatsapp: form.whatsapp }); };
-      Alert.alert('Annonce publiée !', 'Elle est maintenant visible sur Darni. Partagez-la pour être contacté plus vite.', [
+      Alert.alert('Annonce publiée !', 'Elle est maintenant visible sur Darni. Boostez-la pour apparaître à la une pendant 30 jours, ou partagez-la pour être contacté plus vite.', [
+        { text: 'Booster / Voir mes annonces', onPress: () => { reset(); navigation.navigate('MesAnnonces'); } },
         { text: 'Partager', onPress: () => { Share.share({ message: shareText }).catch(() => {}); reset(); } },
         { text: 'Terminer', style: 'cancel', onPress: reset },
       ]);
