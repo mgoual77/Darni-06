@@ -84,7 +84,7 @@ export function LoginScreen({ navigation }: any) {
       if (result.type === 'success' && result.url) {
         const ok = await finishAuthFromUrl(result.url);
         if (ok) navigation.replace('Main');
-        else setError('Retour vers Darni impossible. Réessayez.');
+        else setError('Connexion Google impossible pour le moment. Réessayez ou utilisez votre email.');
       } else if (result.type === 'cancel' || result.type === 'dismiss') {
         setError('Connexion annulée.');
       }
@@ -152,75 +152,87 @@ export function LoginScreen({ navigation }: any) {
   }
 
   // ── Mode Login / Signup ──
+  const isLogin = mode === 'login';
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }}
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: BLUE }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + 40 }]}
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
-        <Text style={styles.logo}>darni</Text>
-        <Text style={styles.title}>{mode === 'login' ? 'Se connecter' : 'Créer un compte'}</Text>
-        <Text style={styles.subtitle}>
-          {mode === 'login' ? 'Accédez à vos annonces et favoris' : 'Publiez vos biens en quelques minutes'}
-        </Text>
-
-        <TouchableOpacity style={styles.googleBtn} onPress={signInWithGoogle} disabled={googleLoading}>
-          {googleLoading
-            ? <ActivityIndicator color="#444" size="small" />
-            : <><GoogleLogo size={20} /><Text style={styles.googleBtnText}>Continuer avec Google</Text></>}
-        </TouchableOpacity>
-
-        <View style={styles.separator}>
-          <View style={styles.separatorLine} />
-          <Text style={styles.separatorText}>ou</Text>
-          <View style={styles.separatorLine} />
-        </View>
-
-        <View style={styles.inputWrap}>
-          <TextInput placeholder="Email" value={email} onChangeText={t => { setEmail(t); setError(''); }}
-            style={styles.input} keyboardType="email-address" autoCapitalize="none"
-            autoCorrect={false} placeholderTextColor={GRAY_LT} />
-        </View>
-
-        <View style={[styles.inputWrap, { flexDirection: 'row', alignItems: 'center' }]}>
-          <TextInput
-            placeholder="Mot de passe" value={password}
-            onChangeText={t => { setPassword(t); setError(''); }}
-            style={[styles.input, { flex: 1 }]}
-            secureTextEntry={!showPassword}
-            placeholderTextColor={GRAY_LT}
-          />
-          <TouchableOpacity onPress={() => setShowPassword(v => !v)} style={{ paddingHorizontal: 8 }}>
-            <Text style={{ color: GRAY_LT, fontSize: 13 }}>{showPassword ? 'Cacher' : 'Voir'}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {mode === 'login' && (
-          <TouchableOpacity style={{ alignSelf: 'flex-end', marginBottom: 12, marginTop: -4 }}
-            onPress={() => { setMode('forgot'); setError(''); setSuccess(''); }}>
-            <Text style={{ color: BLUE, fontSize: 13, fontWeight: '600' }}>Mot de passe oublié ?</Text>
-          </TouchableOpacity>
-        )}
-
-        {!!error   && <Text style={styles.errorText}>{error}</Text>}
-        {!!success && <Text style={styles.successText}>{success}</Text>}
-
-        <TouchableOpacity style={[styles.btn, loading && { opacity: 0.65 }]} onPress={handleAuth} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={styles.btnText}>{mode === 'login' ? 'Se connecter' : "S'inscrire"}</Text>}
-        </TouchableOpacity>
-
-        <TouchableOpacity style={{ marginTop: 20, alignItems: 'center' }}
-          onPress={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setSuccess(''); }}>
-          <Text style={styles.switchText}>
-            {mode === 'login' ? "Pas encore de compte ? S'inscrire" : 'Déjà un compte ? Se connecter'}
+        {/* En-tête bleu */}
+        <View style={[styles.hero, { paddingTop: insets.top + 28 }]}>
+          <View style={styles.logoTile}>
+            <Text style={styles.logoD}>D</Text>
+          </View>
+          <Text style={styles.heroTitle}>{isLogin ? 'Bon retour sur Darni' : 'Bienvenue sur Darni'}</Text>
+          <Text style={styles.heroSub}>
+            {isLogin ? "L'immobilier en Algérie, où que vous soyez" : 'Publiez vos biens en quelques minutes'}
           </Text>
-        </TouchableOpacity>
+        </View>
 
-        <TouchableOpacity style={{ marginTop: 16, alignItems: 'center' }}
-          onPress={() => navigation.navigate('Accueil')}>
-          <Text style={{ color: GRAY, fontSize: 14 }}>Continuer sans compte →</Text>
-        </TouchableOpacity>
+        {/* Carte blanche */}
+        <View style={styles.card}>
+          <TouchableOpacity style={styles.googleBtn} onPress={signInWithGoogle} disabled={googleLoading} activeOpacity={0.8}>
+            {googleLoading
+              ? <ActivityIndicator color="#444" size="small" />
+              : <><GoogleLogo size={20} /><Text style={styles.googleBtnText}>Continuer avec Google</Text></>}
+          </TouchableOpacity>
+
+          <View style={styles.separator}>
+            <View style={styles.separatorLine} />
+            <Text style={styles.separatorText}>ou avec votre email</Text>
+            <View style={styles.separatorLine} />
+          </View>
+
+          <Text style={styles.label}>Email</Text>
+          <View style={styles.inputWrap}>
+            <TextInput placeholder="vous@exemple.com" value={email} onChangeText={t => { setEmail(t); setError(''); }}
+              style={styles.input} keyboardType="email-address" autoCapitalize="none"
+              autoCorrect={false} placeholderTextColor={GRAY_LT} />
+          </View>
+
+          <Text style={styles.label}>Mot de passe</Text>
+          <View style={[styles.inputWrap, { flexDirection: 'row', alignItems: 'center' }]}>
+            <TextInput
+              placeholder="••••••••" value={password}
+              onChangeText={t => { setPassword(t); setError(''); }}
+              style={[styles.input, { flex: 1 }]}
+              secureTextEntry={!showPassword}
+              placeholderTextColor={GRAY_LT}
+            />
+            <TouchableOpacity onPress={() => setShowPassword(v => !v)} style={{ paddingHorizontal: 8 }}>
+              <Text style={{ color: BLUE, fontSize: 13, fontWeight: '600' }}>{showPassword ? 'Cacher' : 'Voir'}</Text>
+            </TouchableOpacity>
+          </View>
+
+          {isLogin && (
+            <TouchableOpacity style={{ alignSelf: 'flex-end', marginBottom: 14, marginTop: -2 }}
+              onPress={() => { setMode('forgot'); setError(''); setSuccess(''); }}>
+              <Text style={{ color: BLUE, fontSize: 13, fontWeight: '600' }}>Mot de passe oublié ?</Text>
+            </TouchableOpacity>
+          )}
+
+          {!!error   && <Text style={styles.errorText}>{error}</Text>}
+          {!!success && <Text style={styles.successText}>{success}</Text>}
+
+          <TouchableOpacity style={[styles.btn, loading && { opacity: 0.65 }]} onPress={handleAuth} disabled={loading} activeOpacity={0.85}>
+            {loading ? <ActivityIndicator color="#fff" size="small" />
+              : <Text style={styles.btnText}>{isLogin ? 'Se connecter' : "Créer mon compte"}</Text>}
+          </TouchableOpacity>
+
+          <TouchableOpacity style={{ marginTop: 22, alignItems: 'center' }}
+            onPress={() => { setMode(isLogin ? 'signup' : 'login'); setError(''); setSuccess(''); }}>
+            <Text style={{ color: GRAY, fontSize: 14 }}>
+              {isLogin ? 'Pas encore de compte ? ' : 'Déjà un compte ? '}
+              <Text style={styles.switchText}>{isLogin ? "S'inscrire" : 'Se connecter'}</Text>
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={{ marginTop: 16, alignItems: 'center', paddingBottom: insets.bottom + 8 }}
+            onPress={() => navigation.navigate('Accueil')}>
+            <Text style={{ color: GRAY, fontSize: 14, fontWeight: '600' }}>Continuer sans compte</Text>
+          </TouchableOpacity>
+        </View>
 
       </ScrollView>
     </KeyboardAvoidingView>
@@ -232,16 +244,23 @@ const styles = StyleSheet.create({
   logo:          { fontSize: 32, fontWeight: '900', color: BLUE, letterSpacing: -1, marginBottom: 36 },
   title:         { fontSize: 26, fontWeight: '800', color: DARK, marginBottom: 8 },
   subtitle:      { fontSize: 15, color: GRAY, marginBottom: 28 },
-  googleBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#DADCE0', borderRadius: 12, height: 52, marginBottom: 20, gap: 10 },
+  hero:          { backgroundColor: BLUE, alignItems: 'center', paddingHorizontal: 24, paddingBottom: 56 },
+  logoTile:      { width: 72, height: 72, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
+  logoD:         { color: '#fff', fontSize: 42, fontWeight: '900', includeFontPadding: false },
+  heroTitle:     { color: '#fff', fontSize: 26, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
+  heroSub:       { color: 'rgba(255,255,255,0.85)', fontSize: 15, textAlign: 'center' },
+  card:          { flex: 1, backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28, paddingHorizontal: 24, paddingTop: 28 },
+  label:         { fontSize: 13, fontWeight: '600', color: DARK, marginBottom: 6 },
+  googleBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#DADCE0', borderRadius: 12, height: 52, marginBottom: 22, gap: 10 },
   googleBtnText: { fontSize: 16, fontWeight: '600', color: '#3C4043' },
   separator:     { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 12 },
   separatorLine: { flex: 1, height: 1, backgroundColor: BORDER },
   separatorText: { color: GRAY_LT, fontSize: 13 },
-  inputWrap:     { backgroundColor: '#F9FAFB', borderWidth: 1.5, borderColor: BORDER, borderRadius: 12, paddingHorizontal: 16, marginBottom: 12 },
+  inputWrap:     { backgroundColor: '#F9FAFB', borderWidth: 1.5, borderColor: BORDER, borderRadius: 12, paddingHorizontal: 16, marginBottom: 14 },
   input:         { fontSize: 15, color: DARK, paddingVertical: 14 },
   errorText:     { color: '#EF4444', fontSize: 13, marginBottom: 12 },
   successText:   { color: '#059669', fontSize: 13, marginBottom: 12 },
   btn:           { backgroundColor: BLUE, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 4, elevation: 3 },
   btnText:       { color: '#fff', fontSize: 16, fontWeight: '700' },
-  switchText:    { color: BLUE, fontSize: 14, fontWeight: '600' },
+  switchText:    { color: BLUE, fontSize: 14, fontWeight: '700' },
 });
