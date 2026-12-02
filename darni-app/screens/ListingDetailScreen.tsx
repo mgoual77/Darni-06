@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Image,
   StyleSheet, Dimensions, Linking, FlatList,
-  StatusBar, Share, Modal
+  StatusBar, Share, Modal, Alert
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { fetchVerifiedUserIds } from '../lib/verifiedSellers';
 import { BLUE, DARK, GRAY_LT, BORDER, BG } from '../lib/theme';
 import { smartPrice, getPhotos, buildWA, buildTel } from '../lib/format';
+import { fetchFavoriteIds, toggleFavorite } from '../lib/favorites';
 import { TYPE_LABELS, AMENITY_LABELS } from '../lib/labels';
 
 const { width, height } = Dimensions.get('window');
@@ -24,6 +25,22 @@ export function ListingDetailScreen({ route, navigation }: any) {
   const [sellerVerified, setSellerVerified] = useState(false);
   const [sellerPro, setSellerPro] = useState(false);
   const [sellerName, setSellerName] = useState('Vendeur Darni');
+
+  useEffect(() => {
+    fetchFavoriteIds().then(ids => setSaved(ids.includes(listing.id)));
+  }, [listing.id]);
+
+  const onToggleSave = async () => {
+    const r = await toggleFavorite(listing.id, saved);
+    if (r === 'login') {
+      Alert.alert('Connexion requise', 'Connectez-vous pour sauvegarder vos favoris.', [
+        { text: 'Plus tard', style: 'cancel' },
+        { text: 'Se connecter', onPress: () => navigation.navigate('Main', { screen: 'Connexion' }) },
+      ]);
+    } else if (r === 'added') setSaved(true);
+    else if (r === 'removed') setSaved(false);
+    else Alert.alert('Erreur', 'Impossible de mettre à jour vos favoris. Réessayez.');
+  };
 
   useEffect(() => {
     if (!listing.user_id) return;
@@ -122,7 +139,7 @@ export function ListingDetailScreen({ route, navigation }: any) {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionBtn, saved && styles.actionBtnSaved]}
-            onPress={() => setSaved(!saved)}>
+            onPress={onToggleSave}>
             <Text style={{ fontSize: 16 }}>{saved ? '♥' : '♡'}</Text>
           </TouchableOpacity>
         </View>

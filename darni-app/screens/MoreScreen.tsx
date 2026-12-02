@@ -1,20 +1,14 @@
 /**
  * MoreScreen.tsx — Darni
- * Favoris, Langue (FR/AR/EN), Contact, À propos, CGU, Confidentialité
+ * Favoris, Contact, À propos, CGU, Confidentialité
  */
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StyleSheet, Alert,
+  StyleSheet,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BLUE, DARK, GRAY, BORDER } from '../lib/theme';
-
-const LANGUAGES = [
-  { code: 'fr', label: 'Français', flag: '🇫🇷' },
-  { code: 'ar', label: 'العربية',  flag: '🇩🇿' },
-  { code: 'en', label: 'English',  flag: '🇬🇧' },
-];
 
 function MenuItem({ icon, label, sublabel, onPress, danger = false, value }: any) {
   return (
@@ -36,26 +30,6 @@ function MenuItem({ icon, label, sublabel, onPress, danger = false, value }: any
 
 export function MoreScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const [lang, setLang] = useState(LANGUAGES[0]);
-
-  const switchLang = () => {
-    Alert.alert('Langue / Language / اللغة', '', [
-      ...LANGUAGES.map(l => ({
-        text: `${l.flag}  ${l.label}`,
-        onPress: () => {
-          setLang(l);
-          if (l.code === 'ar') {
-            Alert.alert(
-              'Redémarrage requis',
-              "Pour activer l'arabe (RTL), redémarrez l'application.",
-              [{ text: 'OK' }]
-            );
-          }
-        },
-      })),
-      { text: 'Annuler', style: 'cancel' },
-    ]);
-  };
 
   const goAbout   = (type: string) => navigation.navigate('About', { type });
   const goAgences = () => navigation.navigate('Agences');
@@ -77,11 +51,7 @@ export function MoreScreen({ navigation }: any) {
           <View style={styles.card}>
             <MenuItem icon="♡" label="Mes favoris"
               sublabel="Biens sauvegardés"
-              onPress={() => Alert.alert('Bientôt disponible', 'Les favoris arrivent dans la prochaine version.')} />
-            <View style={styles.sep} />
-            <MenuItem icon="⊙" label="Recherches sauvegardées"
-              sublabel="Alertes activées"
-              onPress={() => Alert.alert('Bientôt disponible', 'Les alertes arrivent dans la prochaine version.')} />
+              onPress={() => navigation.navigate('Favoris')} />
             <View style={styles.sep} />
             <MenuItem icon="◉" label="Agents & Agences"
               sublabel="Trouvez un professionnel"
@@ -90,23 +60,6 @@ export function MoreScreen({ navigation }: any) {
             <MenuItem icon="⊕" label="Vue carte"
               sublabel="Explorer les biens sur la carte"
               onPress={goMap} />
-          </View>
-        </View>
-
-        {/* Préférences */}
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Préférences</Text>
-          <View style={styles.card}>
-            <MenuItem icon="◎" label="Langue"
-              value={`${lang.flag} ${lang.label}`}
-              onPress={switchLang} />
-            <View style={styles.sep} />
-            <MenuItem icon="⚙" label="Paramètres"
-              onPress={() => Alert.alert('Bientôt disponible')} />
-            <View style={styles.sep} />
-            <MenuItem icon="◑" label="Notifications"
-              sublabel="Alertes et nouveautés"
-              onPress={() => Alert.alert('Bientôt disponible')} />
           </View>
         </View>
 
