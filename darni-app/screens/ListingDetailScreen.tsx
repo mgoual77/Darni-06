@@ -44,8 +44,11 @@ export function ListingDetailScreen({ route, navigation }: any) {
 
   useEffect(() => {
     if (!listing.user_id) return;
-    supabase.from('profiles').select('full_name').eq('id', listing.user_id).single()
-      .then(({ data }) => { if (data?.full_name) setSellerName(data.full_name); });
+    supabase.from('profiles').select('full_name, account_type, agency_name').eq('id', listing.user_id).single()
+      .then(({ data }) => {
+        const name = data?.account_type === 'professionnel' && data?.agency_name ? data.agency_name : data?.full_name;
+        if (name) setSellerName(name);
+      });
     fetchVerifiedUserIds([listing.user_id]).then(ids => setSellerVerified(ids.has(listing.user_id)));
     supabase.from('subscriptions').select('user_id').eq('user_id', listing.user_id).eq('status', 'active').eq('plan', 'pro')
       .then(({ data }) => setSellerPro(!!data && data.length > 0));
@@ -63,7 +66,9 @@ export function ListingDetailScreen({ route, navigation }: any) {
       .then(() => {}, () => {});
   };
 
-  const waLink = buildWA(listing.whatsapp ?? listing.phone);
+  const waBase = buildWA(listing.whatsapp ?? listing.phone);
+  const waText = `Bonjour, je suis intéressé(e) par votre annonce « ${listing.title ?? 'bien immobilier'} » (${smartPrice(listing.price, listing.transaction)}) vue sur Darni.`;
+  const waLink = waBase ? `${waBase}?text=${encodeURIComponent(waText)}` : '';
   const telLink = buildTel(listing.phone ?? listing.whatsapp);
   const location = [listing.quartier, listing.commune, listing.wilaya].filter(Boolean).join(', ');
   const refCode = listing.id?.toString().slice(0, 8).toUpperCase() ?? '—';

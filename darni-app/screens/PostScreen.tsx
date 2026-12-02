@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  StyleSheet, Alert, ActivityIndicator, StatusBar,
+  StyleSheet, Alert, ActivityIndicator, StatusBar, Image, Share,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GooglePlacesAutocomplete } from 'react-native-google-places-autocomplete';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -19,7 +21,16 @@ const GOOGLE_API_KEY = GOOGLE_PLACES_API_KEY;
 // publication doit couvrir toutes les wilayas, pas seulement les plus grandes villes.
 const TYPES = Object.entries(TYPE_LABELS).map(([key, label]) => ({ key, label }));
 
-const STEPS = ['Type', 'Détails', 'Contact'];
+const STEPS = ['Photos', 'Type', 'Détails', 'Contact'];
+const MAX_PHOTOS = 10;
+const DRAFT_KEY  = 'darni_post_draft_v1';
+const EMPTY_FORM = {
+  transaction: 'vente', type: '', title: '', description: '',
+  price: '', surface: '', bedrooms: '', rooms: '',
+  wilaya: '', commune: '', quartier: '', phone: '', whatsapp: '',
+  lat: null as number | null, lng: null as number | null,
+};
+type PickedPhoto = { uri: string; mimeType?: string | null };
 
 function formatPriceLabel(val: string): string {
   const n = Number(val);
@@ -150,12 +161,10 @@ export function PostScreen({ navigation }: any) {
   const [listingCount, setListingCount] = useState(0);
   const [step,         setStep]         = useState(0);
   const [loading,      setLoading]      = useState(false);
-  const [form, setForm] = useState({
-    transaction: 'vente', type: '', title: '', description: '',
-    price: '', surface: '', bedrooms: '', rooms: '',
-    wilaya: '', commune: '', quartier: '', phone: '', whatsapp: '',
-    lat: null as number | null, lng: null as number | null,
-  });
+  const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [photos,       setPhotos]       = useState<PickedPhoto[]>([]);
+  const [uploadLabel,  setUploadLabel]  = useState('');
+  const [draftLoaded,  setDraftLoaded]  = useState(false);
 
   const update = (key: string, val: any) => setForm(f => ({ ...f, [key]: val }));
 
@@ -191,43 +200,123 @@ export function PostScreen({ navigation }: any) {
     return unsubscribe;
   }, [navigation]);
 
+  // Brouillon : restauré à l'ouverture, sauvegardé à chaque modification (photos exclues).
+  useEffect(() => {
+    AsyncStorage.getItem(DRAFT_KEY).then(raw => {
+      if (raw) {
+        try { setForm(f => ({ ...f, ...JSON.parse(raw) })); } catch { /* brouillon illisible : ignoré */ }
+      }
+    }).catch(() => {}).finally(() => setDraftLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(form)).catch(() => {});
+  }, [form, draftLoaded]);
+
+  // Préremplit le téléphone / WhatsApp avec ceux du profil (si encore vides).
+  useEffect(() => {
+    if (!user || !draftLoaded) return;
+    supabase.from('profiles').select('phone').eq('id', user.id).single().then(({ data }) => {
+      if (data?.phone) setForm(f => ({ ...f, phone: f.phone || data.phone, whatsapp: f.whatsapp || data.phone }));
+    });
+  }, [user, draftLoaded]);
+
+  const pickPhotos = async () => {
+    const remaining = MAX_PHOTOS - photos.length;
+    if (remaining <= 0) { Alert.alert('Maximum atteint', `Vous pouvez ajouter jusqu'à ${MAX_PHOTOS} photos.`); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: remaining,
+      quality: 0.7,
+    });
+    if (res.canceled) return;
+    setPhotos(prev => [...prev, ...res.assets.map(a => ({ uri: a.uri, mimeType: a.mimeType }))].slice(0, MAX_PHOTOS));
+  };
+
+  const removePhoto = (i: number) => setPhotos(prev => prev.filter((_, idx) => idx !== i));
+  const makeCover   = (i: number) => setPhotos(prev => [prev[i], ...prev.filter((_, idx) => idx !== i)]);
+
+  const uploadPhotos = async (uid: string): Promise<string[]> => {
+    const urls: string[] = [];
+    const paths: string[] = [];
+    try {
+      for (let i = 0; i < photos.length; i++) {
+        setUploadLabel(`Envoi des photos ${i + 1}/${photos.length}…`);
+        const ph  = photos[i];
+        const mime = ph.mimeType === 'image/png' || ph.mimeType === 'image/webp' ? ph.mimeType : 'image/jpeg';
+        const ext  = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+        const path = `${uid}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+        const buf  = await (await fetch(ph.uri)).arrayBuffer();
+        const { error } = await supabase.storage.from('listing-photos')
+          .upload(path, buf, { contentType: mime, cacheControl: '3600', upsert: false });
+        if (error) throw error;
+        paths.push(path);
+        urls.push(supabase.storage.from('listing-photos').getPublicUrl(path).data.publicUrl);
+      }
+    } catch (e) {
+      if (paths.length) supabase.storage.from('listing-photos').remove(paths).catch(() => {});
+      throw e;
+    }
+    return urls;
+  };
+
   const canGoNext = () => {
-    if (step === 0) return form.type !== '' && form.wilaya !== '';
-    if (step === 1) return form.price !== '';
+    if (step === 0) return photos.length > 0;
+    if (step === 1) return form.type !== '' && form.wilaya !== '';
+    if (step === 2) return form.price !== '' && Number(form.price) > 0;
     return true;
   };
 
   const submit = async () => {
     if (!form.phone) { Alert.alert('Requis', 'Entrez votre numéro de téléphone.'); return; }
+    if (!user)       { Alert.alert('Connexion requise', 'Reconnectez-vous pour publier.'); return; }
     setLoading(true);
-    const { error } = await supabase.from('listings').insert([{
-      transaction:  form.transaction,
-      type:         form.type,
-      title:        form.title || null,
-      description:  form.description || null,
-      price:        Number(form.price),
-      surface:      form.surface   ? Number(form.surface)   : null,
-      bedrooms:     form.bedrooms  ? Number(form.bedrooms)  : null,
-      rooms:        form.rooms     ? Number(form.rooms)     : null,
-      wilaya:       form.wilaya,
-      commune:      form.commune  || null,
-      quartier:     form.quartier || null,
-      lat:          form.lat,
-      lng:          form.lng,
-      phone:        form.phone,
-      whatsapp:     form.whatsapp || form.phone,
-      status:       'active',
-      user_id:      user?.id ?? null,
-    }]);
-    setLoading(false);
-    if (error) { Alert.alert('Erreur', error.message); return; }
-    setListingCount(c => c + 1);
-    Alert.alert('Annonce publiée !', 'Votre annonce est maintenant visible sur Darni.', [
-      { text: 'OK', onPress: () => {
-        setStep(0);
-        setForm({ transaction: 'vente', type: '', title: '', description: '', price: '', surface: '', bedrooms: '', rooms: '', wilaya: '', commune: '', quartier: '', phone: '', whatsapp: '', lat: null, lng: null });
-      }}
-    ]);
+    try {
+      const photoUrls = await uploadPhotos(user.id);
+      const place = form.commune || form.wilaya;
+      const autoTitle = `${TYPE_LABELS[form.type] ?? form.type}${form.surface ? ` ${form.surface} m²` : ''} à ${place}`;
+      const title = form.title.trim() || autoTitle;
+      setUploadLabel('Publication…');
+      const { error } = await supabase.from('listings').insert([{
+        transaction:  form.transaction,
+        type:         form.type,
+        title,
+        description:  form.description || null,
+        price:        Number(form.price),
+        surface:      form.surface   ? Number(form.surface)   : null,
+        bedrooms:     form.bedrooms  ? Number(form.bedrooms)  : null,
+        rooms:        form.rooms     ? Number(form.rooms)     : null,
+        wilaya:       form.wilaya,
+        commune:      form.commune  || null,
+        quartier:     form.quartier || null,
+        lat:          form.lat,
+        lng:          form.lng,
+        phone:        form.phone,
+        whatsapp:     form.whatsapp || form.phone,
+        photos:       photoUrls,
+        status:       'active',
+        user_id:      user.id,
+      }]);
+      if (error) {
+        supabase.storage.from('listing-photos')
+          .remove(photoUrls.map(u => u.split('/listing-photos/')[1]).filter(Boolean)).catch(() => {});
+        throw error;
+      }
+      setListingCount(c => c + 1);
+      const shareText = `${title} — ${formatPriceLabel(form.price)}${form.transaction === 'location' ? '/mois' : ''} · ${place}\nVoir l'annonce sur Darni : https://darni.app`;
+      AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+      const reset = () => { setStep(0); setPhotos([]); setForm({ ...EMPTY_FORM, phone: form.phone, whatsapp: form.whatsapp }); };
+      Alert.alert('Annonce publiée !', 'Elle est maintenant visible sur Darni. Partagez-la pour être contacté plus vite.', [
+        { text: 'Partager', onPress: () => { Share.share({ message: shareText }).catch(() => {}); reset(); } },
+        { text: 'Terminer', style: 'cancel', onPress: reset },
+      ]);
+    } catch (e: any) {
+      Alert.alert('Erreur', e?.message ?? "La publication a échoué. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setLoading(false); setUploadLabel('');
+    }
   };
 
   if (!authReady) {
@@ -264,7 +353,7 @@ export function PostScreen({ navigation }: any) {
         </View>
         <Text style={styles.headerSub}>Gratuit · Rapide · Efficace</Text>
         <View style={styles.progressBar}>
-          <View style={[styles.progressFill, { width: `${((step + 1) / 3) * 100}%` }]} />
+          <View style={[styles.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} />
         </View>
         <View style={styles.stepsRow}>
           {STEPS.map((s, i) => (
@@ -283,8 +372,41 @@ export function PostScreen({ navigation }: any) {
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
 
-        {/* ÉTAPE 1 */}
+        {/* ÉTAPE 0 : PHOTOS */}
         {step === 0 && (
+          <View style={styles.stepContent}>
+            <Text style={styles.sectionLabel}>Photos du bien *</Text>
+            <Text style={styles.photoHint}>
+              Les annonces avec de belles photos reçoivent beaucoup plus de contacts. Ajoutez de 1 à {MAX_PHOTOS} photos ; la première sera la photo de couverture.
+            </Text>
+            <View style={styles.photoGrid}>
+              {photos.map((ph, i) => (
+                <View key={ph.uri + i} style={styles.photoCell}>
+                  <Image source={{ uri: ph.uri }} style={styles.photoImg} />
+                  {i === 0 && <View style={styles.coverTag}><Text style={styles.coverTagText}>Couverture</Text></View>}
+                  <TouchableOpacity style={styles.photoRemove} onPress={() => removePhoto(i)} hitSlop={8}>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✕</Text>
+                  </TouchableOpacity>
+                  {i > 0 && (
+                    <TouchableOpacity style={styles.photoMakeCover} onPress={() => makeCover(i)}>
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Couverture</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <TouchableOpacity style={[styles.photoCell, styles.photoAdd]} onPress={pickPhotos}>
+                  <Text style={{ fontSize: 28, color: BLUE }}>+</Text>
+                  <Text style={{ fontSize: 12, color: BLUE, fontWeight: '700' }}>Ajouter</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            <Text style={styles.photoCount}>{photos.length}/{MAX_PHOTOS} photos</Text>
+          </View>
+        )}
+
+        {/* ÉTAPE 1 */}
+        {step === 1 && (
           <View style={styles.stepContent}>
             <Text style={styles.sectionLabel}>Transaction</Text>
             <View style={styles.transRow}>
@@ -353,7 +475,7 @@ export function PostScreen({ navigation }: any) {
         )}
 
         {/* ÉTAPE 2 */}
-        {step === 1 && (
+        {step === 2 && (
           <View style={styles.stepContent}>
             <Text style={styles.sectionLabel}>Titre de l&apos;annonce</Text>
             <TextInput placeholder="Ex: Appartement F3 rénové avec vue mer..."
@@ -395,7 +517,7 @@ export function PostScreen({ navigation }: any) {
         )}
 
         {/* ÉTAPE 3 */}
-        {step === 2 && (
+        {step === 3 && (
           <View style={styles.stepContent}>
             <Text style={styles.sectionLabel}>Téléphone *</Text>
             <TextInput placeholder="0555 123 456" value={form.phone}
@@ -442,7 +564,7 @@ export function PostScreen({ navigation }: any) {
             <Text style={styles.backBtnText}>← Retour</Text>
           </TouchableOpacity>
         )}
-        {step < 2 ? (
+        {step < STEPS.length - 1 ? (
           <TouchableOpacity
             style={[styles.nextBtn, !canGoNext() && styles.nextBtnDisabled]}
             onPress={() => canGoNext() && setStep(s => s + 1)}
@@ -452,7 +574,10 @@ export function PostScreen({ navigation }: any) {
         ) : (
           <TouchableOpacity style={styles.submitBtn} onPress={submit} disabled={loading}>
             {loading
-              ? <ActivityIndicator color="#fff" />
+              ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ActivityIndicator color="#fff" />
+                  {!!uploadLabel && <Text style={styles.nextBtnText}>{uploadLabel}</Text>}
+                </View>
               : <Text style={styles.nextBtnText}>Publier l&apos;annonce</Text>
             }
           </TouchableOpacity>
@@ -464,6 +589,17 @@ export function PostScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
+
+  photoHint:     { fontSize: 13, color: GRAY, marginBottom: 14, lineHeight: 18 },
+  photoGrid:     { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photoCell:     { width: '31%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: '#E5E7EB' },
+  photoImg:      { width: '100%', height: '100%' },
+  photoAdd:      { backgroundColor: '#EEF2FF', borderWidth: 1.5, borderColor: BLUE, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  photoRemove:   { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  photoMakeCover:{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.5)', paddingVertical: 4, alignItems: 'center' },
+  coverTag:      { position: 'absolute', top: 6, left: 6, backgroundColor: BLUE, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  coverTagText:  { color: '#fff', fontSize: 10, fontWeight: '800' },
+  photoCount:    { marginTop: 10, fontSize: 12, color: GRAY },
 
   header:       { backgroundColor: '#fff', paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: BORDER },
   headerTop:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
