@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StyleSheet, Alert, ActivityIndicator,
+  StyleSheet, Alert, ActivityIndicator, TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
@@ -59,11 +59,22 @@ export function ProfileScreen({ navigation }: any) {
   const [nbListings, setNbListings] = useState(0);
   const [statsError, setStatsError] = useState(false);
   const [loading,  setLoading]  = useState(true);
+  const [accountType, setAccountType] = useState<'particulier' | 'professionnel'>('particulier');
+  const [agencyName,  setAgencyName]  = useState('');
+  const [phone,       setPhone]       = useState('');
+  const [saving,      setSaving]      = useState(false);
+  const [savedMsg,    setSavedMsg]    = useState('');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user);
       if (data.user) {
+        supabase.from('profiles').select('account_type, agency_name, phone').eq('id', data.user.id).single()
+          .then(({ data: p }) => {
+            if (p?.account_type === 'professionnel') setAccountType('professionnel');
+            setAgencyName(p?.agency_name ?? '');
+            setPhone(p?.phone ?? '');
+          });
         supabase
           .from('listings')
           .select('id', { count: 'exact', head: true })
@@ -76,6 +87,23 @@ export function ProfileScreen({ navigation }: any) {
       setLoading(false);
     });
   }, []);
+
+  const saveProfile = async () => {
+    if (!user) return;
+    if (accountType === 'professionnel' && !agencyName.trim()) {
+      Alert.alert('Nom requis', "Indiquez le nom de votre agence ou de votre société.");
+      return;
+    }
+    setSaving(true); setSavedMsg('');
+    const { error } = await supabase.from('profiles').update({
+      account_type: accountType,
+      agency_name:  accountType === 'professionnel' ? agencyName.trim() : null,
+      phone:        phone.trim() || null,
+    }).eq('id', user.id);
+    setSaving(false);
+    if (error) Alert.alert('Erreur', "Impossible d'enregistrer. Réessayez.");
+    else setSavedMsg('Informations enregistrées ✓');
+  };
 
   const handleSignOut = () => {
     Alert.alert('Déconnexion', 'Êtes-vous sûr de vouloir vous déconnecter ?', [
@@ -145,6 +173,37 @@ export function ProfileScreen({ navigation }: any) {
             </View>
           </View>
         )}
+
+        {/* Mes informations */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Mes informations</Text>
+          <View style={[styles.menuCard, { padding: 16 }]}>
+            <Text style={styles.fieldLabel}>Je suis</Text>
+            <View style={styles.segment}>
+              {([['particulier', 'Particulier'], ['professionnel', 'Agent / Agence']] as const).map(([val, label]) => (
+                <TouchableOpacity key={val} onPress={() => { setAccountType(val); setSavedMsg(''); }}
+                  style={[styles.segmentBtn, accountType === val && styles.segmentBtnActive]}>
+                  <Text style={[styles.segmentText, accountType === val && styles.segmentTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {accountType === 'professionnel' && (
+              <>
+                <Text style={styles.fieldLabel}>Nom de l&apos;agence / société</Text>
+                <TextInput value={agencyName} onChangeText={t => { setAgencyName(t); setSavedMsg(''); }}
+                  placeholder="Ex : Immo Oran Centre" placeholderTextColor={GRAY_LT} style={styles.fieldInput} />
+              </>
+            )}
+            <Text style={styles.fieldLabel}>Téléphone / WhatsApp</Text>
+            <TextInput value={phone} onChangeText={t => { setPhone(t); setSavedMsg(''); }}
+              placeholder="0555 123 456" placeholderTextColor={GRAY_LT} keyboardType="phone-pad" style={styles.fieldInput} />
+            <Text style={styles.fieldHint}>Prérempli automatiquement quand vous publiez une annonce.</Text>
+            <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.65 }]} onPress={saveProfile} disabled={saving}>
+              {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Enregistrer</Text>}
+            </TouchableOpacity>
+            {!!savedMsg && <Text style={styles.savedMsg}>{savedMsg}</Text>}
+          </View>
+        </View>
 
         {/* Menu principal */}
         <View style={styles.section}>
@@ -234,6 +293,18 @@ const styles = StyleSheet.create({
   menuSep:      { height: 1, backgroundColor: BORDER, marginLeft: 64 },
   badge:        { backgroundColor: BLUE, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   badgeText:    { color: '#fff', fontSize: 11, fontWeight: '700' },
+
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: DARK, marginBottom: 6, marginTop: 4 },
+  fieldInput: { backgroundColor: '#F9FAFB', borderWidth: 1.5, borderColor: BORDER, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: DARK, marginBottom: 10 },
+  fieldHint:  { fontSize: 12, color: GRAY, marginBottom: 12 },
+  segment:    { flexDirection: 'row', backgroundColor: '#F3F4F6', borderRadius: 12, padding: 3, marginBottom: 12 },
+  segmentBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  segmentBtnActive: { backgroundColor: '#fff', elevation: 1 },
+  segmentText:{ fontSize: 14, fontWeight: '600', color: GRAY },
+  segmentTextActive: { color: BLUE },
+  saveBtn:    { backgroundColor: BLUE, borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
+  saveBtnText:{ color: '#fff', fontSize: 15, fontWeight: '700' },
+  savedMsg:   { color: '#059669', fontSize: 13, marginTop: 10, textAlign: 'center' },
 
   proCard: { marginHorizontal: 16, marginTop: 12, backgroundColor: '#00513F', borderRadius: 14, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
   proTitle: { fontSize: 15, fontWeight: '700', color: '#fff', marginBottom: 4 },
