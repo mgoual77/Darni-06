@@ -238,7 +238,7 @@ export function ProfileScreen({ navigation }: any) {
         {nbListings >= 5 && (
           <TouchableOpacity style={styles.proCard} onPress={() => Alert.alert(
             'Darni Pro',
-            "Les annonces illimitées arrivent bientôt. Écrivez-nous à support@darni.app pour être prévenu(e) en premier.",
+            "Les annonces illimitées arrivent bientôt. Écrivez-nous à contact@darni.app pour être prévenu(e) en premier.",
           )}>
             <View style={{ flex: 1 }}>
               <Text style={styles.proTitle}>Passez à Darni Pro</Text>
@@ -255,7 +255,7 @@ export function ProfileScreen({ navigation }: any) {
             <MenuItem icon="⚙" label="Paramètres" sublabel="Compte, légal, suppression"
               onPress={() => navigation.navigate('Settings')} />
             <View style={styles.menuSep} />
-            <MenuItem icon="?" label="Aide & Support" sublabel="support@darni.app"
+            <MenuItem icon="?" label="Aide & Support" sublabel="contact@darni.app"
               onPress={() => navigation.navigate('About', { type: 'contact' })} />
             <View style={styles.menuSep} />
             <MenuItem icon="i" label="À propos de Darni"

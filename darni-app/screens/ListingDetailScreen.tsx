@@ -127,8 +127,8 @@ export function ListingDetailScreen({ route, navigation }: any) {
       {
         text: 'Signaler',
         onPress: () => Linking.openURL(
-          `mailto:support@darni.app?subject=${encodeURIComponent(`Signalement annonce #${refCode}`)}&body=${encodeURIComponent(`Annonce : ${listing.title ?? ''} (réf. ${refCode})\n\nMotif du signalement :\n`)}`,
-        ).catch(() => Alert.alert('Erreur', 'Écrivez-nous à support@darni.app.')),
+          `mailto:contact@darni.app?subject=${encodeURIComponent(`Signalement annonce #${refCode}`)}&body=${encodeURIComponent(`Annonce : ${listing.title ?? ''} (réf. ${refCode})\n\nMotif du signalement :\n`)}`,
+        ).catch(() => Alert.alert('Erreur', 'Écrivez-nous à contact@darni.app.')),
       },
     ]);
   };

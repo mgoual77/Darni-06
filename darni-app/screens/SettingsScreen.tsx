@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import { supabase } from '../lib/supabase';
 import { DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 
-const SUPPORT_EMAIL = 'support@darni.app';
+const SUPPORT_EMAIL = 'contact@darni.app';
 
 function Row({ icon, label, sublabel, onPress, danger = false }: {
   icon: string; label: string; sublabel?: string; onPress: () => void; danger?: boolean;

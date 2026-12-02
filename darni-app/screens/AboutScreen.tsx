@@ -74,24 +74,20 @@ Darni ne vend jamais vos données personnelles. Elles sont partagées uniquement
 Les échanges avec nos serveurs sont chiffrés (HTTPS/TLS).
 
 6. VOS DROITS ET SUPPRESSION
-Vous pouvez supprimer votre compte et toutes vos données à tout moment depuis Paramètres > Supprimer mon compte. Pour accéder à vos données, les corriger ou nous poser une question : support@darni.app`,
+Vous pouvez supprimer votre compte et toutes vos données à tout moment depuis Paramètres > Supprimer mon compte. Pour accéder à vos données, les corriger ou nous poser une question : contact@darni.app`,
   },
   contact: {
     title: 'Nous contacter',
     body: `Nous sommes là pour vous aider.
 
-Support général :
-support@darni.app
+Une seule adresse pour tout :
+contact@darni.app
 Réponse sous 24-48h (jours ouvrables)
 
-Signaler une annonce frauduleuse :
-signalement@darni.app
-
-Partenariats & agences :
-pro@darni.app
-
-Presse :
-presse@darni.app`,
+Précisez dans l'objet :
+• « Signalement » pour une annonce frauduleuse
+• « Agence » pour un partenariat ou une offre professionnelle
+• « Presse » pour une demande média`,
   },
 };
 
@@ -280,9 +276,9 @@ function AboutPage() {
         <Text style={styles.ctaTitle}>Une question ? Contactez-nous.</Text>
         <TouchableOpacity
           style={styles.ctaBtn}
-          onPress={() => Linking.openURL('mailto:support@darni.app?subject=Darni Support')}
+          onPress={() => Linking.openURL('mailto:contact@darni.app?subject=Darni Support')}
         >
-          <Text style={styles.ctaBtnText}>support@darni.app</Text>
+          <Text style={styles.ctaBtnText}>contact@darni.app</Text>
         </TouchableOpacity>
         <Text style={styles.version}>darni · Version 1.0.0 · Fait avec passion en Algérie</Text>
       </View>
@@ -323,7 +319,7 @@ export function AboutScreen({ route, navigation }: any) {
           {type === 'contact' && (
             <TouchableOpacity
               style={styles.ctaBtn}
-              onPress={() => Linking.openURL('mailto:support@darni.app?subject=Darni Support')}
+              onPress={() => Linking.openURL('mailto:contact@darni.app?subject=Darni Support')}
             >
               <Text style={styles.ctaBtnText}>Envoyer un email</Text>
             </TouchableOpacity>
