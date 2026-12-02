@@ -89,6 +89,7 @@ export function MapScreen({ navigation, route }: any) {
   // Les marqueurs sont des images : on les laisse se redessiner brièvement après chaque changement.
   const [tracking,      setTracking]     = useState(true);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTracking(true);
     const t = setTimeout(() => setTracking(false), 600);
     return () => clearTimeout(t);

@@ -162,7 +162,7 @@ export function ProfileScreen({ navigation }: any) {
               icon="♡"
               label="Mes favoris"
               sublabel="Biens sauvegardés"
-              onPress={() => {}}
+              onPress={() => navigation.navigate('Favoris')}
             />
             <View style={styles.menuSep} />
             <MenuItem

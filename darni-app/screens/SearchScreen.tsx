@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   StyleSheet, Image, ActivityIndicator,
-  Linking, Modal, StatusBar
+  Linking, Modal, StatusBar, Alert
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { fetchVerifiedUserIds } from '../lib/verifiedSellers';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 import { smartPrice, getPhotos } from '../lib/format';
+import { fetchFavoriteIds, toggleFavorite } from '../lib/favorites';
 import { POPULAR_WILAYAS } from '../lib/wilayas';
 
 const TYPES = ['Appartement', 'Villa', 'Bureau', 'Local', 'Terrain', 'Autre'];
@@ -55,6 +56,24 @@ export function SearchScreen({ route, navigation }: any) {
   const [showFilters,       setShowFilters]       = useState(false);
   const [showSort,          setShowSort]          = useState(false);
   const [savedIds,          setSavedIds]          = useState<string[]>([]);
+  useEffect(() => {
+    const load = () => { fetchFavoriteIds().then(setSavedIds); };
+    load();
+    const unsub = navigation?.addListener?.('focus', load);
+    return unsub;
+  }, [navigation]);
+  const onToggleSave = async (id: string) => {
+    const was = savedIds.includes(id);
+    const r = await toggleFavorite(id, was);
+    if (r === 'login') {
+      Alert.alert('Connexion requise', 'Connectez-vous pour sauvegarder vos favoris.', [
+        { text: 'Plus tard', style: 'cancel' },
+        { text: 'Se connecter', onPress: () => navigation.navigate('Connexion') },
+      ]);
+    } else if (r === 'added') setSavedIds(prev => [...prev, id]);
+    else if (r === 'removed') setSavedIds(prev => prev.filter(i => i !== id));
+    else Alert.alert('Erreur', 'Impossible de mettre à jour vos favoris. Réessayez.');
+  };
   const [verifiedUserIds,   setVerifiedUserIds]   = useState<Set<string>>(new Set());
 
   const [tmpTransaction, setTmpTransaction] = useState('');
@@ -293,7 +312,7 @@ export function SearchScreen({ route, navigation }: any) {
                     <View style={styles.verifiedBadge}><Text style={styles.verifiedText}>✓ Vérifié</Text></View>
                   )}
                   <TouchableOpacity style={styles.saveBtn}
-                    onPress={() => setSavedIds(prev => prev.includes(l.id) ? prev.filter(i => i !== l.id) : [...prev, l.id])}>
+                    onPress={() => onToggleSave(l.id)}>
                     <Text style={{ fontSize: 16, color: isSaved ? '#EF4444' : '#fff' }}>{isSaved ? '♥' : '♡'}</Text>
                   </TouchableOpacity>
                   {photos.length > 1 && (
