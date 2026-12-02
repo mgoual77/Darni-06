@@ -11,6 +11,8 @@ import { BLUE, DARK, GRAY_LT, BORDER, BG } from '../lib/theme';
 import { smartPrice, getPhotos, buildWA, buildTel } from '../lib/format';
 import { fetchFavoriteIds, toggleFavorite } from '../lib/favorites';
 import { TYPE_LABELS, AMENITY_LABELS } from '../lib/labels';
+import { isBoosted } from '../lib/boost';
+import { colorFor } from '../components/AgentAvatar';
 
 const { width, height } = Dimensions.get('window');
 
@@ -25,6 +27,8 @@ export function ListingDetailScreen({ route, navigation }: any) {
   const [sellerVerified, setSellerVerified] = useState(false);
   const [sellerPro, setSellerPro] = useState(false);
   const [sellerName, setSellerName] = useState('Vendeur Darni');
+  const [sellerAvatar, setSellerAvatar] = useState<string | null>(null);
+  const [sellerPhone, setSellerPhone] = useState('');
 
   useEffect(() => {
     fetchFavoriteIds().then(ids => setSaved(ids.includes(listing.id)));
@@ -44,10 +48,12 @@ export function ListingDetailScreen({ route, navigation }: any) {
 
   useEffect(() => {
     if (!listing.user_id) return;
-    supabase.from('profiles').select('full_name, account_type, agency_name').eq('id', listing.user_id).single()
+    supabase.from('profiles').select('full_name, account_type, agency_name, avatar_url, phone').eq('id', listing.user_id).single()
       .then(({ data }) => {
         const name = data?.account_type === 'professionnel' && data?.agency_name ? data.agency_name : data?.full_name;
         if (name) setSellerName(name);
+        setSellerAvatar(data?.avatar_url ?? null);
+        setSellerPhone(data?.phone ?? '');
       });
     fetchVerifiedUserIds([listing.user_id]).then(ids => setSellerVerified(ids.has(listing.user_id)));
     supabase.from('subscriptions').select('user_id').eq('user_id', listing.user_id).eq('status', 'active').eq('plan', 'pro')
@@ -101,6 +107,45 @@ export function ListingDetailScreen({ route, navigation }: any) {
         message: `${listing.title ?? 'Bien immobilier'} — ${smartPrice(listing.price, listing.transaction)} sur Darni.app`,
       });
     } catch {}
+  };
+
+  const onCall = () => {
+    if (!telLink) { Alert.alert('Indisponible', "Le vendeur n'a pas renseigné de numéro."); return; }
+    trackContact('call');
+    Linking.openURL(telLink).catch(() => Alert.alert('Erreur', "Impossible d'ouvrir le téléphone."));
+  };
+
+  const onWhatsApp = () => {
+    if (!waLink) { Alert.alert('Indisponible', "Le vendeur n'a pas renseigné de WhatsApp."); return; }
+    trackContact('whatsapp');
+    Linking.openURL(waLink).catch(() => Alert.alert('Erreur', 'WhatsApp est indisponible sur cet appareil.'));
+  };
+
+  const onReport = () => {
+    Alert.alert('Signaler cette annonce', 'Un problème avec cette annonce (fausse, déjà vendue, arnaque) ?', [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Signaler',
+        onPress: () => Linking.openURL(
+          `mailto:support@darni.app?subject=${encodeURIComponent(`Signalement annonce #${refCode}`)}&body=${encodeURIComponent(`Annonce : ${listing.title ?? ''} (réf. ${refCode})\n\nMotif du signalement :\n`)}`,
+        ).catch(() => Alert.alert('Erreur', 'Écrivez-nous à support@darni.app.')),
+      },
+    ]);
+  };
+
+  const openSellerProfile = () => {
+    if (!listing.user_id) return;
+    navigation.navigate('AgentProfile', {
+      agent: {
+        id: listing.user_id,
+        name: sellerName,
+        wilaya: listing.wilaya ?? '',
+        phone: sellerPhone || listing.phone || '',
+        color: colorFor(listing.user_id),
+        avatarUrl: sellerAvatar,
+        verified: sellerVerified,
+      },
+    });
   };
 
   // Hauteur footer dynamique selon safe area
@@ -179,6 +224,11 @@ export function ListingDetailScreen({ route, navigation }: any) {
                 {listing.transaction === 'location' ? 'Location' : 'Vente'}
               </Text>
             </View>
+            {isBoosted(listing) && (
+              <View style={[styles.badge, { backgroundColor: '#F59E0B' }]}>
+                <Text style={styles.badgeText}>★ À la une</Text>
+              </View>
+            )}
             {sellerVerified && (
               <View style={[styles.badge, { backgroundColor: '#059669' }]}>
                 <Text style={styles.badgeText}>✓ Vérifié</Text>
@@ -255,11 +305,16 @@ export function ListingDetailScreen({ route, navigation }: any) {
           ))}
         </View>
 
-        <View style={styles.agentCard}>
+        <TouchableOpacity style={styles.agentCard} activeOpacity={0.8} onPress={openSellerProfile}>
+          <Text style={styles.agentLabel}>Proposé par</Text>
           <View style={styles.agentHeader}>
-            <View style={styles.agentAvatar}>
-              <Text style={styles.agentAvatarText}>{sellerName.charAt(0).toUpperCase()}</Text>
-            </View>
+            {sellerAvatar ? (
+              <Image source={{ uri: sellerAvatar }} style={styles.agentAvatar} />
+            ) : (
+              <View style={styles.agentAvatar}>
+                <Text style={styles.agentAvatarText}>{sellerName.charAt(0).toUpperCase()}</Text>
+              </View>
+            )}
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.agentName}>{sellerName}</Text>
               {(sellerVerified || sellerPro) && (
@@ -276,11 +331,12 @@ export function ListingDetailScreen({ route, navigation }: any) {
                   )}
                 </View>
               )}
+              <Text style={styles.agentLink}>Voir son profil et ses annonces ›</Text>
             </View>
           </View>
-        </View>
+        </TouchableOpacity>
 
-        <TouchableOpacity style={styles.reportBtn}>
+        <TouchableOpacity style={styles.reportBtn} onPress={onReport}>
           <Text style={styles.reportBtnText}>Signaler cette annonce</Text>
         </TouchableOpacity>
 
@@ -288,16 +344,10 @@ export function ListingDetailScreen({ route, navigation }: any) {
 
       {/* CTA FIXE BAS — safe area dynamique */}
       <View style={[styles.footer, { paddingBottom: footerPaddingBottom }]}>
-        <TouchableOpacity style={styles.emailBtn}
-          onPress={() => Linking.openURL('mailto:contact@darni.app')}>
-          <Text style={styles.emailBtnText}>Email</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.callBtn}
-          onPress={() => { if (telLink) { trackContact('call'); Linking.openURL(telLink); } }}>
+        <TouchableOpacity style={styles.callBtn} onPress={onCall}>
           <Text style={styles.callBtnText}>Appeler</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.waBtn}
-          onPress={() => { if (waLink) { trackContact('whatsapp'); Linking.openURL(waLink); } }}>
+        <TouchableOpacity style={styles.waBtn} onPress={onWhatsApp}>
           <Text style={styles.waBtnText}>WhatsApp</Text>
         </TouchableOpacity>
       </View>
@@ -399,6 +449,8 @@ const styles = StyleSheet.create({
   agentAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: BLUE, justifyContent: 'center', alignItems: 'center' },
   agentAvatarText: { color: '#fff', fontSize: 22, fontWeight: '900' },
   agentName: { fontSize: 15, fontWeight: '700', color: DARK, marginBottom: 6 },
+  agentLabel: { fontSize: 11, fontWeight: '700', color: GRAY_LT, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 },
+  agentLink: { fontSize: 12, fontWeight: '600', color: BLUE, marginTop: 6 },
   agentBadges: { flexDirection: 'row', gap: 6 },
   agentBadge: { backgroundColor: '#E8F8F0', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 5 },
   agentBadgeText: { fontSize: 11, fontWeight: '700', color: '#065F46' },
@@ -409,10 +461,10 @@ const styles = StyleSheet.create({
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', paddingHorizontal: 16, paddingTop: 12, flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: BORDER },
   emailBtn: { flex: 1, backgroundColor: BG, borderRadius: 10, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: BORDER },
   emailBtnText: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  callBtn: { flex: 1, backgroundColor: BLUE, borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
-  callBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
-  waBtn: { flex: 1, backgroundColor: '#F0FDF4', borderRadius: 10, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: '#86EFAC' },
-  waBtnText: { fontSize: 13, fontWeight: '700', color: '#16A34A' },
+  callBtn: { flex: 1, backgroundColor: BLUE, borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
+  callBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  waBtn: { flex: 1, backgroundColor: '#16A34A', borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
+  waBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
 
   galleryModal: { flex: 1, backgroundColor: '#000' },
   galleryModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8 },

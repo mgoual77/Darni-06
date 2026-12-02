@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { fetchVerifiedUserIds } from '../lib/verifiedSellers';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
-import { smartPrice, getPhotos } from '../lib/format';
+import { smartPrice, getPhotos, buildTel, buildWA } from '../lib/format';
+import { isBoosted } from '../lib/boost';
 import { fetchFavoriteIds, toggleFavorite } from '../lib/favorites';
 import { POPULAR_WILAYAS } from '../lib/wilayas';
 
@@ -28,7 +29,7 @@ function isNew(created_at?: string): boolean {
 }
 const capitalize = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 
-type SortOption = 'recent' | 'prix-asc' | 'prix-desc';
+type SortOption = 'featured' | 'recent' | 'prix-asc' | 'prix-desc';
 
 /* ── Icône carte (pin + cercle, sans emoji) ── */
 function MapPinIcon({ color = GRAY }: { color?: string }) {
@@ -52,10 +53,24 @@ export function SearchScreen({ route, navigation }: any) {
   const [filterWilaya,      setFilterWilaya]      = useState('');
   const [priceMin,          setPriceMin]          = useState('');
   const [priceMax,          setPriceMax]          = useState('');
-  const [sortBy,            setSortBy]            = useState<SortOption>('recent');
+  const [sortBy,            setSortBy]            = useState<SortOption>('featured');
   const [showFilters,       setShowFilters]       = useState(false);
   const [showSort,          setShowSort]          = useState(false);
   const [savedIds,          setSavedIds]          = useState<string[]>([]);
+
+  // L'onglet Recherche reste monté : on réapplique les paramètres à chaque navigation depuis l'accueil.
+  const routeTs = route?.params?.ts;
+  useEffect(() => {
+    if (!routeTs) return;
+    queueMicrotask(() => {
+      setSearchText(route?.params?.q ?? '');
+      setFilterTransaction(route?.params?.type ?? '');
+      setFilterType(''); setFilterWilaya(''); setPriceMin(''); setPriceMax('');
+      setSortBy(route?.params?.recent ? 'recent' : 'featured');
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeTs]);
+
   useEffect(() => {
     const load = () => { fetchFavoriteIds().then(setSavedIds); };
     load();
@@ -118,6 +133,10 @@ export function SearchScreen({ route, navigation }: any) {
   const sorted = [...filtered].sort((a, b) => {
     if (sortBy === 'prix-asc')  return (a.price ?? 0) - (b.price ?? 0);
     if (sortBy === 'prix-desc') return (b.price ?? 0) - (a.price ?? 0);
+    if (sortBy === 'featured') {
+      const diff = Number(isBoosted(b)) - Number(isBoosted(a));
+      if (diff !== 0) return diff;
+    }
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 
@@ -214,7 +233,7 @@ export function SearchScreen({ route, navigation }: any) {
             </TouchableOpacity>
             <TouchableOpacity style={styles.sortBtn} onPress={() => setShowSort(!showSort)}>
               <Text style={styles.sortBtnText}>
-                {sortBy === 'recent' ? 'Récent' : sortBy === 'prix-asc' ? 'Prix ↑' : 'Prix ↓'} ▾
+                {sortBy === 'featured' ? 'À la une' : sortBy === 'recent' ? 'Récent' : sortBy === 'prix-asc' ? 'Prix ↑' : 'Prix ↓'} ▾
               </Text>
             </TouchableOpacity>
           </View>
@@ -256,7 +275,7 @@ export function SearchScreen({ route, navigation }: any) {
         <>
           <TouchableOpacity style={styles.sortOverlay} onPress={() => setShowSort(false)} />
           <View style={styles.sortMenu}>
-            {[{ v: 'recent', l: 'Plus récent' }, { v: 'prix-asc', l: 'Prix croissant' }, { v: 'prix-desc', l: 'Prix décroissant' }].map((opt, i) => (
+            {[{ v: 'featured', l: 'À la une' }, { v: 'recent', l: 'Plus récent' }, { v: 'prix-asc', l: 'Prix croissant' }, { v: 'prix-desc', l: 'Prix décroissant' }].map((opt, i) => (
               <TouchableOpacity key={opt.v}
                 style={[styles.sortMenuItem, i > 0 && { borderTopWidth: 1, borderTopColor: '#F3F4F6' }]}
                 onPress={() => { setSortBy(opt.v as SortOption); setShowSort(false); }}>
@@ -306,6 +325,7 @@ export function SearchScreen({ route, navigation }: any) {
                     <View style={[styles.badge, { backgroundColor: l.transaction === 'location' ? '#0369a1' : BLUE }]}>
                       <Text style={styles.badgeText}>{l.transaction === 'location' ? 'Location' : 'Vente'}</Text>
                     </View>
+                    {isBoosted(l) && <View style={[styles.badge, { backgroundColor: '#F59E0B' }]}><Text style={styles.badgeText}>★ À la une</Text></View>}
                     {newListing && <View style={[styles.badge, { backgroundColor: '#DC2626' }]}><Text style={styles.badgeText}>Nouveau</Text></View>}
                   </View>
                   {verifiedUserIds.has(l.user_id) && (
@@ -342,17 +362,13 @@ export function SearchScreen({ route, navigation }: any) {
                   <View style={styles.divider} />
                   <View style={styles.ctaRow}>
                     <TouchableOpacity style={styles.callBtn}
-                      onPress={() => { const p = l.phone ?? l.whatsapp; if (p) Linking.openURL(`tel:${p}`); }}>
+                      onPress={() => { const t = buildTel(l.phone ?? l.whatsapp); if (t) Linking.openURL(t); else Alert.alert('Indisponible', 'Numéro non renseigné.'); }}>
                       <Text style={styles.callBtnText}>Appeler</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.waBtn}
-                      onPress={() => { const p = (l.whatsapp ?? l.phone ?? '').replace(/\D/g, ''); if (p) Linking.openURL(`https://wa.me/${p}`); }}>
+                      onPress={() => { const w = buildWA(l.whatsapp ?? l.phone); if (w) Linking.openURL(w); else Alert.alert('Indisponible', 'Numéro non renseigné.'); }}>
                       <Text style={styles.waBtnText}>WhatsApp</Text>
                     </TouchableOpacity>
-                    <View style={styles.darniProBadge}>
-                      <View style={styles.darniProDot} />
-                      <Text style={styles.darniProText}>Darni Pro</Text>
-                    </View>
                   </View>
                 </View>
               </TouchableOpacity>

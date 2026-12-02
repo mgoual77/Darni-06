@@ -22,6 +22,7 @@ import { FavoritesScreen } from './screens/FavoritesScreen';
 import { MoreScreen }           from './screens/MoreScreen';
 import { MapScreen }            from './screens/MapScreen';
 import { AboutScreen }          from './screens/AboutScreen';
+import { SettingsScreen }       from './screens/SettingsScreen';
 import { ResetPasswordScreen }  from './screens/ResetPasswordScreen';
 import { supabase }             from './lib/supabase';
 
@@ -64,8 +65,14 @@ function SplashScreen() {
         <Text style={{ fontSize: 52, fontWeight: '900', color: '#fff', letterSpacing: -2 }}>
           darni
         </Text>
-        <Text style={{ fontSize: 15, color: 'rgba(255,255,255,0.7)', marginTop: 8, letterSpacing: 1 }}>
-          Immobilier Algérie
+        <Text style={{ fontSize: 16, fontWeight: '600', color: '#fff', marginTop: 10, textAlign: 'center' }}>
+          L&apos;immobilier algérien,
+        </Text>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: '#fff', textAlign: 'center' }}>
+          où que vous soyez
+        </Text>
+        <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 12, letterSpacing: 1.5, textTransform: 'uppercase' }}>
+          Acheter · Louer · Vendre
         </Text>
       </Animated.View>
     </View>
@@ -191,6 +198,7 @@ export default function App() {
           <Stack.Screen name="AgentProfile"  component={AgentProfileScreen}  />
           <Stack.Screen name="Map"           component={MapScreen}           />
           <Stack.Screen name="About"         component={AboutScreen}         />
+          <Stack.Screen name="Settings"      component={SettingsScreen}      />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

@@ -96,11 +96,11 @@ export function AgentProfileScreen({ route, navigation }: any) {
             )}
           </View>
 
-          <Text style={styles.agentMeta}>{agent.wilaya}</Text>
+          {!!agent.wilaya && <Text style={styles.agentMeta}>{agent.wilaya}</Text>}
 
           <View style={styles.statsRow}>
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>{agent.listings}</Text>
+              <Text style={styles.statNum}>{loading ? (agent.listings ?? '–') : listings.length}</Text>
               <Text style={styles.statLabel}>Annonces</Text>
             </View>
             <View style={styles.statDivider} />

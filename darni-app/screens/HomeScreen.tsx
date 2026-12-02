@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   StyleSheet, Image, ActivityIndicator,
-  Dimensions, StatusBar,
+  Dimensions, StatusBar, Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GooglePlacesAutocomplete } from 'react-native-google-places-autocomplete';
@@ -17,9 +17,14 @@ import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 import { smartPrice, firstPhoto } from '../lib/format';
 import { POPULAR_WILAYAS } from '../lib/wilayas';
 import { GOOGLE_PLACES_API_KEY } from '../lib/config';
+import { isBoosted } from '../lib/boost';
+import { fetchFavoriteIds, toggleFavorite } from '../lib/favorites';
 
 const { width: W } = Dimensions.get('window');
 const GOOGLE_KEY = GOOGLE_PLACES_API_KEY;
+
+// Horodatage pour forcer l'onglet Recherche à réappliquer ses paramètres.
+const nowTs = () => Date.now();
 
 const WILAYAS   = POPULAR_WILAYAS.slice(0, 6);
 const HERO_TABS = ['Propriétés', 'Nouveaux', 'Agences'];
@@ -35,6 +40,33 @@ export function HomeScreen({ navigation }: any) {
   const [searchType,    setSearchType]    = useState<'vente' | 'location'>('vente');
   const [activeWilaya,  setActiveWilaya]  = useState('Alger');
   const [heroTab,       setHeroTab]       = useState('Propriétés');
+  const [savedIds,      setSavedIds]      = useState<string[]>([]);
+
+  useEffect(() => {
+    const load = () => { fetchFavoriteIds().then(setSavedIds); };
+    load();
+    const unsub = navigation?.addListener?.('focus', load);
+    return unsub;
+  }, [navigation]);
+
+  const onToggleSave = async (id: string) => {
+    const was = savedIds.includes(id);
+    const r = await toggleFavorite(id, was);
+    if (r === 'login') {
+      Alert.alert('Connexion requise', 'Connectez-vous pour sauvegarder vos favoris.', [
+        { text: 'Plus tard', style: 'cancel' },
+        { text: 'Se connecter', onPress: () => navigation.navigate('Connexion') },
+      ]);
+    } else if (r === 'added') setSavedIds(prev => [...prev, id]);
+    else if (r === 'removed') setSavedIds(prev => prev.filter(i => i !== id));
+    else Alert.alert('Erreur', 'Impossible de mettre à jour vos favoris. Réessayez.');
+  };
+
+  const onHeroTab = (tab: string) => {
+    if (tab === 'Agences')  { navigation.navigate('Agences'); return; }
+    if (tab === 'Nouveaux') { navigation.navigate('Recherche', { recent: true, ts: nowTs() }); return; }
+    setHeroTab(tab);
+  };
 
   const fetchListings = () => {
     supabase
@@ -56,8 +88,11 @@ export function HomeScreen({ navigation }: any) {
 
   useEffect(() => { fetchListings(); }, []);
 
+  const featured = listings.filter(isBoosted).slice(0, 10);
+
   const byWilaya = listings
     .filter(l => l.wilaya?.toLowerCase().includes(activeWilaya.toLowerCase()))
+    .sort((a, b) => Number(isBoosted(b)) - Number(isBoosted(a)))
     .slice(0, 4);
 
   return (
@@ -93,7 +128,7 @@ export function HomeScreen({ navigation }: any) {
             >
               {HERO_TABS.map(tab => (
                 <TouchableOpacity
-                  key={tab} onPress={() => setHeroTab(tab)}
+                  key={tab} onPress={() => onHeroTab(tab)}
                   style={[styles.tab, heroTab === tab && styles.tabActive]}
                 >
                   <Text style={[styles.tabText, heroTab === tab && styles.tabTextActive]}>{tab}</Text>
@@ -162,7 +197,7 @@ export function HomeScreen({ navigation }: any) {
             {/* Bouton Rechercher */}
             <TouchableOpacity
               style={styles.searchBtn}
-              onPress={() => navigation.navigate('Recherche', { q: selectedPlace, type: searchType })}
+              onPress={() => navigation.navigate('Recherche', { q: selectedPlace, type: searchType, ts: nowTs() })}
             >
               <Text style={styles.searchBtnText}>Rechercher</Text>
             </TouchableOpacity>
@@ -172,12 +207,51 @@ export function HomeScreen({ navigation }: any) {
         {/* ── BODY ── */}
         <View style={{ paddingTop: 24 }}>
 
+          {/* À la une — annonces boostées */}
+          {featured.length > 0 && (
+            <View style={[styles.section, { marginTop: 0, marginBottom: 8 }]}>
+              <View style={styles.sectionHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>À la une</Text>
+                  <Text style={styles.sectionSub}>Les biens mis en avant</Text>
+                </View>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: 16 }}>
+                {featured.map(l => (
+                  <TouchableOpacity key={l.id} style={styles.featuredCard} activeOpacity={0.9}
+                    onPress={() => navigation.navigate('ListingDetail', { listing: l })}>
+                    <View>
+                      <Image source={{ uri: firstPhoto(l) }} style={styles.featuredImage} resizeMode="cover" />
+                      <View style={styles.featuredGradient} />
+                      <View style={styles.featuredBadge}><Text style={styles.featuredBadgeText}>★ À la une</Text></View>
+                      <View style={styles.featuredPriceRow}>
+                        <Text style={styles.featuredPrice}>{smartPrice(l.price, l.transaction)}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.featuredContent}>
+                      <Text style={styles.featuredType} numberOfLines={1}>
+                        {l.title ?? (l.type ? l.type.charAt(0).toUpperCase() + l.type.slice(1) : 'Bien')}
+                      </Text>
+                      <Text style={styles.featuredLocation} numberOfLines={1}>{[l.commune, l.wilaya].filter(Boolean).join(', ')}</Text>
+                      {(l.surface || l.bedrooms) && (
+                        <Text style={styles.featuredSpecs}>
+                          {[l.surface ? `${l.surface} m²` : null, l.bedrooms ? `${l.bedrooms} ch` : null].filter(Boolean).join(' · ')}
+                        </Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+
           {/* CTA Vendeur */}
           <TouchableOpacity style={styles.ctaBanner} onPress={() => navigation.navigate('Publier')}>
             <View style={{ flex: 1 }}>
-              <View style={styles.ctaNewBadge}><Text style={styles.ctaNewText}>NOUVEAU</Text></View>
+              <View style={styles.ctaNewBadge}><Text style={styles.ctaNewText}>100 % GRATUIT</Text></View>
               <Text style={styles.ctaTitle}>Vendez ou louez{'\n'}avec confiance</Text>
-              <Text style={styles.ctaSub}>Des milliers d&apos;acheteurs vérifient Darni chaque jour</Text>
+              <Text style={styles.ctaSub}>Publiez gratuitement vos 5 premières annonces</Text>
             </View>
             <View style={styles.ctaArrow}>
               <Text style={{ color: '#00513F', fontSize: 20, fontWeight: '700' }}>→</Text>
@@ -188,7 +262,7 @@ export function HomeScreen({ navigation }: any) {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Parcourir en Algérie</Text>
-              <TouchableOpacity onPress={() => navigation.navigate('Recherche', {})}>
+              <TouchableOpacity onPress={() => navigation.navigate('Recherche', { ts: nowTs() })}>
                 <Text style={styles.seeAll}>Voir tout</Text>
               </TouchableOpacity>
             </View>
@@ -225,9 +299,17 @@ export function HomeScreen({ navigation }: any) {
                       <View style={styles.gridBadge}>
                         <Text style={styles.gridBadgeText}>{l.transaction === 'location' ? 'Location' : 'Vente'}</Text>
                       </View>
+                      {isBoosted(l) && (
+                        <View style={styles.gridStar}><Text style={styles.gridStarText}>★</Text></View>
+                      )}
+                      <TouchableOpacity style={styles.gridHeart} hitSlop={8} onPress={() => onToggleSave(l.id)}>
+                        <Text style={{ fontSize: 15, color: savedIds.includes(l.id) ? '#EF4444' : '#fff' }}>
+                          {savedIds.includes(l.id) ? '♥' : '♡'}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                     <View style={{ padding: 10 }}>
-                      <Text style={styles.gridPrice}>{smartPrice(l.price)}</Text>
+                      <Text style={styles.gridPrice}>{smartPrice(l.price, l.transaction)}</Text>
                       <Text style={styles.gridType}>{l.type?.charAt(0).toUpperCase() + l.type?.slice(1)}</Text>
                       <Text style={styles.gridLocation} numberOfLines={1}>{l.commune ?? l.wilaya}</Text>
                       {(l.surface || l.bedrooms) && (
@@ -242,7 +324,7 @@ export function HomeScreen({ navigation }: any) {
               </View>
             )}
             <TouchableOpacity style={styles.seeAllBtn}
-              onPress={() => navigation.navigate('Recherche', { q: activeWilaya })}>
+              onPress={() => navigation.navigate('Recherche', { q: activeWilaya, ts: nowTs() })}>
               <Text style={styles.seeAllBtnText}>Voir tous les biens à {activeWilaya} →</Text>
             </TouchableOpacity>
           </View>
@@ -259,9 +341,6 @@ export function HomeScreen({ navigation }: any) {
                     <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.4)' }} />
                   </View>
                 ))}
-                <View style={[styles.agenceAvatar, { backgroundColor: 'rgba(255,255,255,0.15)', marginLeft: -10 }]}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>+48</Text>
-                </View>
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={styles.agenceTitle}>Trouvez un agent de confiance</Text>
@@ -344,6 +423,9 @@ const styles = StyleSheet.create({
   gridCard:      { width: (W - 44) / 2, backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: BORDER, elevation: 2 },
   gridBadge:     { position: 'absolute', bottom: 8, left: 8, backgroundColor: BLUE, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
   gridBadgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  gridHeart:     { position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
+  gridStar:      { position: 'absolute', top: 8, left: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: '#F59E0B', justifyContent: 'center', alignItems: 'center' },
+  gridStarText:  { color: '#fff', fontSize: 12, fontWeight: '900' },
   gridPrice:     { fontSize: 14, fontWeight: '900', color: BLUE, marginBottom: 2 },
   gridType:      { fontSize: 12, color: '#374151', fontWeight: '600', marginBottom: 2 },
   gridLocation:  { fontSize: 11, color: GRAY_LT, marginBottom: 3 },

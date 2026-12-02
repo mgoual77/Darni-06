@@ -13,8 +13,9 @@ import { supabase } from '../lib/supabase';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 
 /* Avatar initiales */
-function Avatar({ email, size = 72 }: { email: string; size?: number }) {
-  const initials = email.substring(0, 2).toUpperCase();
+function Avatar({ name, size = 72 }: { name: string; size?: number }) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials = (parts.length > 1 ? parts[0][0] + parts[1][0] : name.trim().slice(0, 2)).toUpperCase() || 'D';
   return (
     <View style={{
       width: size, height: size, borderRadius: size / 2,
@@ -138,7 +139,7 @@ export function ProfileScreen({ navigation }: any) {
       >
         {/* Header profil */}
         <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
-          <Avatar email={user?.email ?? 'U'} size={72} />
+          <Avatar name={displayName} size={72} />
           <Text style={styles.userName}>{displayName}</Text>
           <Text style={styles.userEmail}>{user?.email}</Text>
           {isGoogleUser && (
@@ -235,7 +236,10 @@ export function ProfileScreen({ navigation }: any) {
 
         {/* Abonnement */}
         {nbListings >= 5 && (
-          <TouchableOpacity style={styles.proCard}>
+          <TouchableOpacity style={styles.proCard} onPress={() => Alert.alert(
+            'Darni Pro',
+            "Les annonces illimitées arrivent bientôt. Écrivez-nous à support@darni.app pour être prévenu(e) en premier.",
+          )}>
             <View style={{ flex: 1 }}>
               <Text style={styles.proTitle}>Passez à Darni Pro</Text>
               <Text style={styles.proSub}>Annonces illimitées + boost · 2 000 DA/mois</Text>
@@ -246,13 +250,16 @@ export function ProfileScreen({ navigation }: any) {
 
         {/* Paramètres */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Aide</Text>
+          <Text style={styles.sectionTitle}>Aide & réglages</Text>
           <View style={styles.menuCard}>
-            <MenuItem icon="⚙" label="Paramètres" onPress={() => {}} />
+            <MenuItem icon="⚙" label="Paramètres" sublabel="Compte, légal, suppression"
+              onPress={() => navigation.navigate('Settings')} />
             <View style={styles.menuSep} />
-            <MenuItem icon="?" label="Aide & Support" onPress={() => {}} />
+            <MenuItem icon="?" label="Aide & Support" sublabel="support@darni.app"
+              onPress={() => navigation.navigate('About', { type: 'contact' })} />
             <View style={styles.menuSep} />
-            <MenuItem icon="i" label="À propos de Darni" sublabel="Version 1.0.0" onPress={() => {}} />
+            <MenuItem icon="i" label="À propos de Darni"
+              onPress={() => navigation.navigate('About', { type: 'about' })} />
           </View>
         </View>
 
