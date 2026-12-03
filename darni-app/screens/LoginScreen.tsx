@@ -47,7 +47,7 @@ function GoogleLogo({ size = 20 }: { size?: number }) {
 
 type Mode = 'login' | 'signup' | 'forgot';
 
-export function LoginScreen({ navigation }: any) {
+export function LoginScreen({ navigation = {} }: any) {
   const insets = useSafeAreaInsets();
   const [mode,          setMode]          = useState<Mode>('login');
   const [email,         setEmail]         = useState('');
@@ -83,7 +83,7 @@ export function LoginScreen({ navigation }: any) {
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
       if (result.type === 'success' && result.url) {
         const ok = await finishAuthFromUrl(result.url);
-        if (ok) navigation.replace('Main');
+        if (ok) navigation.replace?.('Main');
         else setError('Connexion Google impossible pour le moment. Réessayez ou utilisez votre email.');
       } else if (result.type === 'cancel' || result.type === 'dismiss') {
         setError('Connexion annulée.');
@@ -114,7 +114,7 @@ export function LoginScreen({ navigation }: any) {
     setLoading(false);
     if (err) { setError(err.message); }
     else if (mode === 'signup') { setSuccess('Compte créé ! Vérifiez votre email.'); }
-    else { navigation.replace('Main'); }
+    else { navigation.replace?.('Main'); }
   };
 
   // ── Mode "Mot de passe oublié" ──
@@ -166,7 +166,7 @@ export function LoginScreen({ navigation }: any) {
           </View>
           <Text style={styles.heroTitle}>{isLogin ? 'Bon retour sur Darni' : 'Bienvenue sur Darni'}</Text>
           <Text style={styles.heroSub}>
-            {isLogin ? "L'immobilier en Algérie, où que vous soyez" : 'Publiez vos biens en quelques minutes'}
+            {isLogin ? "L'immobilier algérien, où que vous soyez" : 'Rejoignez la communauté Darni'}
           </Text>
         </View>
 
@@ -228,10 +228,9 @@ export function LoginScreen({ navigation }: any) {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={{ marginTop: 16, alignItems: 'center', paddingBottom: insets.bottom + 8 }}
-            onPress={() => navigation.navigate('Accueil')}>
-            <Text style={{ color: GRAY, fontSize: 14, fontWeight: '600' }}>Continuer sans compte</Text>
-          </TouchableOpacity>
+          <Text style={{ color: GRAY_LT, fontSize: 12, textAlign: 'center', marginTop: 18, paddingBottom: insets.bottom + 12, lineHeight: 17 }}>
+            En continuant, vous acceptez les conditions d&apos;utilisation et la politique de confidentialité de Darni.
+          </Text>
         </View>
 
       </ScrollView>

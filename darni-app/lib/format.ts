@@ -23,6 +23,8 @@ export function getPhotos(listing: any): string[] {
 
 function toIntlDz(raw: string): string {
   const d = raw.replace(/\D/g, '');
+  // Numéro déjà au format international (+33…, +213…) : on le garde tel quel.
+  if (raw.trim().startsWith('+')) return d;
   return d.startsWith('213') ? d : d.startsWith('0') ? '213' + d.slice(1) : '213' + d;
 }
 

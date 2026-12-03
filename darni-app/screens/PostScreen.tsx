@@ -14,6 +14,9 @@ import { WILAYAS } from '../lib/wilayas';
 import { TYPE_LABELS } from '../lib/labels';
 import { GOOGLE_PLACES_API_KEY } from '../lib/config';
 
+import { PhoneInput } from '../components/PhoneInput';
+import { isValidPhone } from '../lib/phone';
+
 const MAX_FREE = 5;
 const GOOGLE_API_KEY = GOOGLE_PLACES_API_KEY;
 
@@ -59,7 +62,7 @@ function PaywallScreen({ used, navigation }: { used: number; navigation: any }) 
         <Text style={styles.paywallTitle}>Limite atteinte</Text>
         <Text style={styles.paywallSub}>
           Vous avez utilisé <Text style={{ fontWeight: '800', color: BLUE }}>{used}/{MAX_FREE}</Text> annonces gratuites.{'\n'}
-          Passez à Darni Pro pour continuer à publier sans limite.
+          Devenez agent pour publier autant d&apos;annonces que vous voulez.
         </Text>
 
         <View style={styles.progressBarWrap}>
@@ -70,22 +73,21 @@ function PaywallScreen({ used, navigation }: { used: number; navigation: any }) 
         </View>
 
         <TouchableOpacity style={styles.proCard} activeOpacity={0.88}
-          onPress={() => Alert.alert('Darni Pro', 'Le paiement Chargily (DA) arrive très bientôt.')}>
+          onPress={() => navigation.navigate('DevenirAgent')}>
           <View style={styles.proCardHeader}>
-            <View style={styles.proBadge}><Text style={styles.proBadgeText}>POPULAIRE</Text></View>
-            <Text style={styles.proCardTitle}>Darni Pro Algérie</Text>
+            <View style={styles.proBadge}><Text style={styles.proBadgeText}>OFFRE AGENT</Text></View>
+            <Text style={styles.proCardTitle}>Devenez agent Darni</Text>
             <View style={styles.priceRow}>
-              <Text style={styles.proPrice}>2 000</Text>
-              <Text style={styles.proPriceSuffix}> DA / mois</Text>
+              <Text style={styles.proPrice}>2,99 €</Text>
+              <Text style={styles.proPriceSuffix}> / mois</Text>
             </View>
           </View>
           <View style={styles.proFeatures}>
             {[
               'Annonces illimitées',
-              'Badge "Pro" sur votre profil',
-              'Mise en avant dans les résultats',
-              'Boost d\'annonce 1 000 DA/annonce',
-              'Support prioritaire',
+              'Badge Agent et fiche dans l\'annuaire des agences',
+              'Boost d\'annonce à 0,99 € pour 30 jours',
+              'Contacts directs : appel et WhatsApp',
             ].map((f, i) => (
               <View key={i} style={styles.proFeatureRow}>
                 <Text style={styles.proFeatureCheck}>✓</Text>
@@ -94,25 +96,13 @@ function PaywallScreen({ used, navigation }: { used: number; navigation: any }) 
             ))}
           </View>
           <View style={styles.proCardCta}>
-            <Text style={styles.proCardCtaText}>Passer à Pro — 2 000 DA/mois</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.proCardAlt} activeOpacity={0.88}
-          onPress={() => Alert.alert('Darni Pro International', 'Le paiement Stripe (€) arrive très bientôt.')}>
-          <View>
-            <Text style={styles.proCardAltTitle}>Darni Pro Diaspora</Text>
-            <Text style={styles.proCardAltSub}>Pour les Algériens à l&apos;étranger</Text>
-          </View>
-          <View style={styles.proAltRight}>
-            <Text style={styles.proAltPrice}>7 €</Text>
-            <Text style={styles.proAltSuffix}>/mois</Text>
+            <Text style={styles.proCardCtaText}>Devenir agent</Text>
           </View>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.backFreeBtn}
           onPress={() => navigation.navigate('Accueil')}>
-          <Text style={styles.backFreeBtnText}>Continuer sans abonnement</Text>
+          <Text style={styles.backFreeBtnText}>Plus tard</Text>
         </TouchableOpacity>
 
         <Text style={styles.paywallNote}>
@@ -159,6 +149,7 @@ export function PostScreen({ navigation }: any) {
   const [authReady,    setAuthReady]    = useState(false);
   const [user,         setUser]         = useState<any>(null);
   const [listingCount, setListingCount] = useState(0);
+  const [isAgent, setIsAgent] = useState(false);
   const [step,         setStep]         = useState(0);
   const [loading,      setLoading]      = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
@@ -217,7 +208,8 @@ export function PostScreen({ navigation }: any) {
   // Préremplit le téléphone / WhatsApp avec ceux du profil (si encore vides).
   useEffect(() => {
     if (!user || !draftLoaded) return;
-    supabase.from('profiles').select('phone').eq('id', user.id).single().then(({ data }) => {
+    supabase.from('profiles').select('phone, account_type').eq('id', user.id).single().then(({ data }) => {
+      setIsAgent(data?.account_type === 'professionnel');
       if (data?.phone) setForm(f => ({ ...f, phone: f.phone || data.phone, whatsapp: f.whatsapp || data.phone }));
     });
   }, [user, draftLoaded]);
@@ -270,7 +262,8 @@ export function PostScreen({ navigation }: any) {
   };
 
   const submit = async () => {
-    if (!form.phone) { Alert.alert('Requis', 'Entrez votre numéro de téléphone.'); return; }
+    if (!form.phone || !isValidPhone(form.phone)) { Alert.alert('Numéro invalide', 'Choisissez le pays et entrez un numéro de téléphone valide.'); return; }
+    if (form.whatsapp && !isValidPhone(form.whatsapp)) { Alert.alert('WhatsApp invalide', 'Vérifiez le numéro WhatsApp ou laissez le champ vide.'); return; }
     if (!user)       { Alert.alert('Connexion requise', 'Reconnectez-vous pour publier.'); return; }
     setLoading(true);
     try {
@@ -329,7 +322,7 @@ export function PostScreen({ navigation }: any) {
   }
 
   if (!user) return <LoginRequiredScreen navigation={navigation} />;
-  if (listingCount >= MAX_FREE) return <PaywallScreen used={listingCount} navigation={navigation} />;
+  if (listingCount >= MAX_FREE && !isAgent) return <PaywallScreen used={listingCount} navigation={navigation} />;
 
   /* ── Formulaire normal ── */
   return (
@@ -342,13 +335,13 @@ export function PostScreen({ navigation }: any) {
           <Text style={styles.headerTitle}>Publier une annonce</Text>
           <View style={[
             styles.quotaBadge,
-            listingCount >= MAX_FREE - 1 && { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }
+            !isAgent && listingCount >= MAX_FREE - 1 && { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }
           ]}>
             <Text style={[
               styles.quotaText,
-              listingCount >= MAX_FREE - 1 && { color: '#EF4444' }
+              !isAgent && listingCount >= MAX_FREE - 1 && { color: '#EF4444' }
             ]}>
-              {MAX_FREE - listingCount} gratuite{MAX_FREE - listingCount > 1 ? 's' : ''} restante{MAX_FREE - listingCount > 1 ? 's' : ''}
+              {isAgent ? 'Agent · illimité' : `${MAX_FREE - listingCount} gratuite${MAX_FREE - listingCount > 1 ? 's' : ''} restante${MAX_FREE - listingCount > 1 ? 's' : ''}`}
             </Text>
           </View>
         </View>
@@ -521,14 +514,10 @@ export function PostScreen({ navigation }: any) {
         {step === 3 && (
           <View style={styles.stepContent}>
             <Text style={styles.sectionLabel}>Téléphone *</Text>
-            <TextInput placeholder="0555 123 456" value={form.phone}
-              onChangeText={v => update('phone', v)} keyboardType="phone-pad"
-              style={styles.input} placeholderTextColor={GRAY_LT} />
+            <PhoneInput value={form.phone} onChange={v => update('phone', v)} />
 
             <Text style={styles.sectionLabel}>WhatsApp (optionnel)</Text>
-            <TextInput placeholder="Si différent du téléphone" value={form.whatsapp}
-              onChangeText={v => update('whatsapp', v)} keyboardType="phone-pad"
-              style={styles.input} placeholderTextColor={GRAY_LT} />
+            <PhoneInput value={form.whatsapp} onChange={v => update('whatsapp', v)} placeholder="Si différent du téléphone" />
 
             <View style={styles.recap}>
               <Text style={styles.recapTitle}>Récapitulatif</Text>
@@ -547,7 +536,7 @@ export function PostScreen({ navigation }: any) {
               ))}
             </View>
 
-            {listingCount === MAX_FREE - 1 && (
+            {!isAgent && listingCount === MAX_FREE - 1 && (
               <View style={styles.warningBox}>
                 <Text style={styles.warningText}>
                   Attention : c&apos;est votre dernière annonce gratuite. Au-delà, un abonnement Pro sera requis.

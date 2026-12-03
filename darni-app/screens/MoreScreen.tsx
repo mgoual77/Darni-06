@@ -67,6 +67,10 @@ export function MoreScreen({ navigation }: any) {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>À propos</Text>
           <View style={styles.card}>
+            <MenuItem icon="⚙" label="Paramètres"
+              sublabel="Compte, légal, suppression"
+              onPress={() => navigation.navigate('Settings')} />
+            <View style={styles.sep} />
             <MenuItem icon="✉" label="Nous contacter"
               sublabel="contact@darni.app"
               onPress={() => goAbout('contact')} />

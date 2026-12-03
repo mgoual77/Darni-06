@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { PhoneInput } from '../components/PhoneInput';
+import { isValidPhone } from '../lib/phone';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 
 /* Avatar initiales */
@@ -95,6 +97,7 @@ export function ProfileScreen({ navigation }: any) {
       Alert.alert('Nom requis', "Indiquez le nom de votre agence ou de votre société.");
       return;
     }
+    if (phone && !isValidPhone(phone)) { Alert.alert('Numéro invalide', 'Choisissez le pays et entrez un numéro valide.'); return; }
     setSaving(true); setSavedMsg('');
     const { error } = await supabase.from('profiles').update({
       account_type: accountType,
@@ -179,15 +182,6 @@ export function ProfileScreen({ navigation }: any) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Mes informations</Text>
           <View style={[styles.menuCard, { padding: 16 }]}>
-            <Text style={styles.fieldLabel}>Je suis</Text>
-            <View style={styles.segment}>
-              {([['particulier', 'Particulier'], ['professionnel', 'Agent / Agence']] as const).map(([val, label]) => (
-                <TouchableOpacity key={val} onPress={() => { setAccountType(val); setSavedMsg(''); }}
-                  style={[styles.segmentBtn, accountType === val && styles.segmentBtnActive]}>
-                  <Text style={[styles.segmentText, accountType === val && styles.segmentTextActive]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
             {accountType === 'professionnel' && (
               <>
                 <Text style={styles.fieldLabel}>Nom de l&apos;agence / société</Text>
@@ -196,8 +190,8 @@ export function ProfileScreen({ navigation }: any) {
               </>
             )}
             <Text style={styles.fieldLabel}>Téléphone / WhatsApp</Text>
-            <TextInput value={phone} onChangeText={t => { setPhone(t); setSavedMsg(''); }}
-              placeholder="0555 123 456" placeholderTextColor={GRAY_LT} keyboardType="phone-pad" style={styles.fieldInput} />
+            <PhoneInput value={phone} onChange={t => { setPhone(t); setSavedMsg(''); }} />
+            <View style={{ height: 10 }} />
             <Text style={styles.fieldHint}>Prérempli automatiquement quand vous publiez une annonce.</Text>
             <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.65 }]} onPress={saveProfile} disabled={saving}>
               {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Enregistrer</Text>}
@@ -228,38 +222,31 @@ export function ProfileScreen({ navigation }: any) {
             <MenuItem
               icon="+"
               label="Publier une annonce"
-              sublabel={nbListings >= 5 ? 'Limite atteinte — passer Pro' : `${5 - nbListings} annonce${5 - nbListings > 1 ? 's' : ''} gratuite${5 - nbListings > 1 ? 's' : ''} restante${5 - nbListings > 1 ? 's' : ''}`}
+              sublabel={accountType === 'professionnel' ? 'Illimité (agent)' : nbListings >= 5 ? 'Limite atteinte — devenir agent' : `${5 - nbListings} annonce${5 - nbListings > 1 ? 's' : ''} gratuite${5 - nbListings > 1 ? 's' : ''} restante${5 - nbListings > 1 ? 's' : ''}`}
               onPress={() => navigation.navigate('Publier')}
             />
           </View>
         </View>
 
-        {/* Abonnement */}
-        {nbListings >= 5 && (
-          <TouchableOpacity style={styles.proCard} onPress={() => Alert.alert(
-            'Darni Pro',
-            "Les annonces illimitées arrivent bientôt. Écrivez-nous à contact@darni.app pour être prévenu(e) en premier.",
-          )}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.proTitle}>Passez à Darni Pro</Text>
-              <Text style={styles.proSub}>Annonces illimitées + boost · 2 000 DA/mois</Text>
-            </View>
-            <Text style={{ color: '#fff', fontSize: 20 }}>→</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Paramètres */}
+        {/* Offres */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Aide & réglages</Text>
+          <Text style={styles.sectionTitle}>Développez votre activité</Text>
           <View style={styles.menuCard}>
-            <MenuItem icon="⚙" label="Paramètres" sublabel="Compte, légal, suppression"
-              onPress={() => navigation.navigate('Settings')} />
+            <MenuItem icon="🚀" label="Booster une annonce"
+              sublabel="0,99 € · 30 jours en tête de l'accueil"
+              onPress={() => navigation.navigate('MesAnnonces')} />
             <View style={styles.menuSep} />
-            <MenuItem icon="?" label="Aide & Support" sublabel="contact@darni.app"
-              onPress={() => navigation.navigate('About', { type: 'contact' })} />
-            <View style={styles.menuSep} />
-            <MenuItem icon="i" label="À propos de Darni"
-              onPress={() => navigation.navigate('About', { type: 'about' })} />
+            <MenuItem icon="★" label={accountType === 'professionnel' ? 'Mon profil agent' : 'Devenir agent'}
+              sublabel={accountType === 'professionnel' ? 'Annonces illimitées activées' : '2,99 €/mois · annonces illimitées'}
+              onPress={() => navigation.navigate('DevenirAgent')} />
+            {accountType === 'professionnel' && (
+              <>
+                <View style={styles.menuSep} />
+                <MenuItem icon="◉" label="Annuaire des agences"
+                  sublabel="Voir les agents et agences"
+                  onPress={() => navigation.navigate('Agences')} />
+              </>
+            )}
           </View>
         </View>
 

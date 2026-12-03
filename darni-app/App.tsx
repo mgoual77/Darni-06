@@ -23,6 +23,7 @@ import { MoreScreen }           from './screens/MoreScreen';
 import { MapScreen }            from './screens/MapScreen';
 import { AboutScreen }          from './screens/AboutScreen';
 import { SettingsScreen }       from './screens/SettingsScreen';
+import { DevenirAgentScreen }   from './screens/DevenirAgentScreen';
 import { ResetPasswordScreen }  from './screens/ResetPasswordScreen';
 import { supabase }             from './lib/supabase';
 
@@ -139,7 +140,7 @@ function ConnexionTab(props: any) {
       <ActivityIndicator color={BLUE} size="large" />
     </View>
   );
-  return user ? <ProfileScreen {...props} /> : <LoginScreen {...props} />;
+  return user ? <ProfileScreen {...props} /> : null;
 }
 
 // ── Tab Navigator ─────────────────────────────────────────────────────────────
@@ -167,7 +168,7 @@ function TabNavigator() {
       <Tab.Screen name="Accueil"   component={HomeScreen}   />
       <Tab.Screen name="Recherche" component={SearchScreen} />
       <Tab.Screen name="Publier"   component={PostScreen}   options={{ tabBarLabel: '' }} />
-      <Tab.Screen name="Connexion" component={ConnexionTab} />
+      <Tab.Screen name="Connexion" component={ConnexionTab} options={{ tabBarLabel: 'Mon espace' }} />
       <Tab.Screen name="Plus"      component={MoreScreen}   />
     </Tab.Navigator>
   );
@@ -176,29 +177,44 @@ function TabNavigator() {
 // ── App principale ────────────────────────────────────────────────────────────
 export default function App() {
   const [showSplash, setShowSplash] = React.useState(true);
+  // undefined = vérification en cours ; null = non connecté ; sinon session active.
+  const [session, setSession] = React.useState<any>(undefined);
+
+  React.useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s ?? null));
+    return () => subscription.unsubscribe();
+  }, []);
 
   React.useEffect(() => {
     const timer = setTimeout(() => setShowSplash(false), 2500);
     return () => clearTimeout(timer);
   }, []);
 
-  if (showSplash) return <SplashScreen />;
+  if (showSplash || session === undefined) return <SplashScreen />;
 
   return (
     <SafeAreaProvider>
       <NavigationContainer linking={linking}>
         <StatusBar style="auto" />
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="Main"          component={TabNavigator}        />
+          {session ? (
+            <>
+              <Stack.Screen name="Main"          component={TabNavigator}        />
+              <Stack.Screen name="ListingDetail" component={ListingDetailScreen} />
+              <Stack.Screen name="Agences"       component={AgentsScreen}        />
+              <Stack.Screen name="MesAnnonces"   component={MesAnnoncesScreen}   />
+              <Stack.Screen name="Favoris"       component={FavoritesScreen}     />
+              <Stack.Screen name="AgentProfile"  component={AgentProfileScreen}  />
+              <Stack.Screen name="Map"           component={MapScreen}           />
+              <Stack.Screen name="About"         component={AboutScreen}         />
+              <Stack.Screen name="Settings"      component={SettingsScreen}      />
+              <Stack.Screen name="DevenirAgent"  component={DevenirAgentScreen}  />
+            </>
+          ) : (
+            <Stack.Screen name="Login" component={LoginScreen} />
+          )}
           <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-          <Stack.Screen name="ListingDetail" component={ListingDetailScreen} />
-          <Stack.Screen name="Agences"       component={AgentsScreen}        />
-          <Stack.Screen name="MesAnnonces"   component={MesAnnoncesScreen}   />
-          <Stack.Screen name="Favoris"       component={FavoritesScreen}     />
-          <Stack.Screen name="AgentProfile"  component={AgentProfileScreen}  />
-          <Stack.Screen name="Map"           component={MapScreen}           />
-          <Stack.Screen name="About"         component={AboutScreen}         />
-          <Stack.Screen name="Settings"      component={SettingsScreen}      />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

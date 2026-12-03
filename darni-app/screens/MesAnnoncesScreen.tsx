@@ -143,7 +143,7 @@ export function MesAnnoncesScreen({ navigation }: any) {
               <View style={[styles.quotaFill, { width: `${Math.min(100, (listings.length / MAX_FREE) * 100)}%` }]} />
             </View>
             <Text style={styles.quotaSub}>
-              Boostez une annonce pour la placer à la une pendant 30 jours.
+              Boostez une annonce (0,99 €, gratuit pendant le lancement) pour la placer à la une pendant 30 jours.
             </Text>
           </View>
         )}
