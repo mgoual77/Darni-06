@@ -10,6 +10,7 @@ import * as Linking from 'expo-linking';
 import Svg, { Path } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { finishAuthFromUrl } from '../lib/authLink';
+import { signInWithGoogleNative } from '../lib/googleAuth';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER } from '../lib/theme';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -66,6 +67,11 @@ export function LoginScreen({ navigation = {} }: any) {
 
   const signInWithGoogle = async () => {
     setGoogleLoading(true); setError('');
+    // 1) Fenêtre native Google (choix de compte dans l'app) ; 2) à défaut, navigateur.
+    const native = await signInWithGoogleNative();
+    if (native.status === 'ok') { setGoogleLoading(false); return; }
+    if (native.status === 'cancelled') { setGoogleLoading(false); return; }
+    if (native.status === 'error') { setError('Connexion Google impossible. Réessayez ou utilisez votre email.'); setGoogleLoading(false); return; }
     try {
       // darni://auth-callback en build natif (exp://… sous Expo Go).
       // Cette adresse doit figurer dans Supabase > Authentication > URL Configuration > Redirect URLs

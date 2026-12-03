@@ -24,6 +24,7 @@ import { MapScreen }            from './screens/MapScreen';
 import { AboutScreen }          from './screens/AboutScreen';
 import { SettingsScreen }       from './screens/SettingsScreen';
 import { DevenirAgentScreen }   from './screens/DevenirAgentScreen';
+import { NotificationsPrompt }  from './components/NotificationsPrompt';
 import { ResetPasswordScreen }  from './screens/ResetPasswordScreen';
 import { supabase }             from './lib/supabase';
 
@@ -197,6 +198,7 @@ export default function App() {
     <SafeAreaProvider>
       <NavigationContainer linking={linking}>
         <StatusBar style="auto" />
+        {session ? <NotificationsPrompt /> : null}
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {session ? (
             <>

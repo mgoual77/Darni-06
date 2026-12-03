@@ -31,7 +31,18 @@
     },
     "plugins": [
       "expo-web-browser",
-      ["expo-image-picker", { "photosPermission": "Darni a besoin d'accéder à vos photos pour illustrer vos annonces." }]
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Darni a besoin d'accéder à vos photos pour illustrer vos annonces."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1B4FD8"
+        }
+      ]
     ],
     "owner": "mgoual"
   }
