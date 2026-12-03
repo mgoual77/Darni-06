@@ -1,0 +1,29 @@
+# Envoie le dernier build Android "production" réussi vers le Google Play Store.
+# Prérequis : secret de dépôt EXPO_TOKEN + clé de service Google Play enregistrée dans EAS
+# (expo.dev > projet > Credentials > Android > Service Credentials).
+name: Submit Android (EAS)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: darni-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - run: eas submit --platform android --profile production --latest --non-interactive
