@@ -15,7 +15,7 @@ export type BoostResult =
   | { ok: false; reason: 'unavailable' | 'error' };
 
 /**
- * Booste une annonce pendant 30 jours (fonction SQL boost_listing, côté serveur :
+ * Booste une annonce pendant 7 jours (fonction SQL boost_listing, côté serveur :
  * vérifie que l'annonce appartient à l'utilisateur, qu'elle est active et pas déjà boostée).
  * Quand le paiement (Stripe) sera en place, seul cet appel changera.
  */

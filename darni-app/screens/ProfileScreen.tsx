@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { FREE_LISTINGS, BOOST_DAYS, BOOST_PRICE, AGENT_PRICE } from '../lib/pricing';
 import { PhoneInput } from '../components/PhoneInput';
 import { isValidPhone } from '../lib/phone';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
@@ -165,13 +166,13 @@ export function ProfileScreen({ navigation }: any) {
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>5</Text>
+              <Text style={styles.statNum}>{FREE_LISTINGS}</Text>
               <Text style={styles.statLabel}>Max gratuit</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
-              <Text style={[styles.statNum, { color: nbListings >= 5 ? '#EF4444' : '#10B981' }]}>
-                {Math.max(0, 5 - nbListings)}
+              <Text style={[styles.statNum, { color: nbListings >= FREE_LISTINGS ? '#EF4444' : '#10B981' }]}>
+                {Math.max(0, FREE_LISTINGS - nbListings)}
               </Text>
               <Text style={styles.statLabel}>Restantes</Text>
             </View>
@@ -222,7 +223,7 @@ export function ProfileScreen({ navigation }: any) {
             <MenuItem
               icon="+"
               label="Publier une annonce"
-              sublabel={accountType === 'professionnel' ? 'Illimité (agent)' : nbListings >= 5 ? 'Limite atteinte — devenir agent' : `${5 - nbListings} annonce${5 - nbListings > 1 ? 's' : ''} gratuite${5 - nbListings > 1 ? 's' : ''} restante${5 - nbListings > 1 ? 's' : ''}`}
+              sublabel={accountType === 'professionnel' ? 'Illimité (agent)' : nbListings >= FREE_LISTINGS ? 'Limite atteinte — devenir agent' : `${FREE_LISTINGS - nbListings} annonce${FREE_LISTINGS - nbListings > 1 ? 's' : ''} gratuite${FREE_LISTINGS - nbListings > 1 ? 's' : ''} restante${FREE_LISTINGS - nbListings > 1 ? 's' : ''}`}
               onPress={() => navigation.navigate('Publier')}
             />
           </View>
@@ -232,12 +233,12 @@ export function ProfileScreen({ navigation }: any) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Développez votre activité</Text>
           <View style={styles.menuCard}>
-            <MenuItem icon="🚀" label="Booster une annonce"
-              sublabel="0,99 € · 30 jours en tête de l'accueil"
-              onPress={() => navigation.navigate('MesAnnonces')} />
+            <MenuItem icon="🚀" label="Booster mes annonces"
+              sublabel={`${BOOST_PRICE} · ${BOOST_DAYS} jours en tête de l'accueil`}
+              onPress={() => navigation.navigate('MesAnnonces', { boost: true })} />
             <View style={styles.menuSep} />
             <MenuItem icon="★" label={accountType === 'professionnel' ? 'Mon profil agent' : 'Devenir agent'}
-              sublabel={accountType === 'professionnel' ? 'Annonces illimitées activées' : '2,99 €/mois · annonces illimitées'}
+              sublabel={accountType === 'professionnel' ? 'Annonces illimitées activées' : `${AGENT_PRICE}/mois · annonces illimitées`}
               onPress={() => navigation.navigate('DevenirAgent')} />
             {accountType === 'professionnel' && (
               <>

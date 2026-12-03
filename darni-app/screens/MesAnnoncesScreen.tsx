@@ -14,12 +14,14 @@ import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
 import { smartPrice, firstPhoto } from '../lib/format';
 import { isBoosted, boostListing, formatShortDate } from '../lib/boost';
 
-const MAX_FREE = 5;
+import { FREE_LISTINGS, BOOST_DAYS, BOOST_PRICE } from '../lib/pricing';
+const MAX_FREE = FREE_LISTINGS;
 
 const GREEN = '#16A34A';
 const RED   = '#EF4444';
 
-export function MesAnnoncesScreen({ navigation }: any) {
+export function MesAnnoncesScreen({ navigation, route }: any) {
+  const boostMode = !!route?.params?.boost;
   const insets = useSafeAreaInsets();
   const [listings,   setListings]   = useState<any[]>([]);
   const [loading,    setLoading]    = useState(true);
@@ -75,11 +77,11 @@ export function MesAnnoncesScreen({ navigation }: any) {
   const handleBoost = (listing: any) => {
     Alert.alert(
       'Booster cette annonce',
-      "Pendant 30 jours, votre annonce apparaît dans « À la une » sur la page d'accueil et en tête des résultats de recherche.\n\nOffre de lancement : gratuit.",
+      `Pendant ${BOOST_DAYS} jours, votre annonce apparaît dans « À la une » sur la page d'accueil et en tête des résultats de recherche.\n\nOffre de lancement : gratuit (ensuite ${BOOST_PRICE}).`,
       [
         { text: 'Annuler', style: 'cancel' },
         {
-          text: 'Booster 30 jours',
+          text: `Booster ${BOOST_DAYS} jours`,
           onPress: async () => {
             setBoostingId(listing.id);
             const r = await boostListing(listing.id);
@@ -136,6 +138,12 @@ export function MesAnnoncesScreen({ navigation }: any) {
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 80, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
+        {boostMode && (
+          <View style={[styles.quotaBox, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
+            <Text style={styles.quotaTitle}>🚀 Choisissez l&apos;annonce à booster</Text>
+            <Text style={styles.quotaSub}>Appuyez sur « Booster » sous l&apos;annonce de votre choix : {BOOST_DAYS} jours à la une.</Text>
+          </View>
+        )}
         {!loading && error === '' && listings.length > 0 && (
           <View style={styles.quotaBox}>
             <Text style={styles.quotaTitle}>{listings.length} / {MAX_FREE} annonces gratuites utilisées</Text>
@@ -143,7 +151,7 @@ export function MesAnnoncesScreen({ navigation }: any) {
               <View style={[styles.quotaFill, { width: `${Math.min(100, (listings.length / MAX_FREE) * 100)}%` }]} />
             </View>
             <Text style={styles.quotaSub}>
-              Boostez une annonce (0,99 €, gratuit pendant le lancement) pour la placer à la une pendant 30 jours.
+              Boostez une annonce ({BOOST_PRICE}, gratuit pendant le lancement) pour la placer à la une pendant {BOOST_DAYS} jours.
             </Text>
           </View>
         )}
@@ -219,7 +227,7 @@ export function MesAnnoncesScreen({ navigation }: any) {
                   <TouchableOpacity style={styles.boostBtn} disabled={isBoosting} onPress={() => handleBoost(listing)}>
                     {isBoosting
                       ? <ActivityIndicator size="small" color="#fff" />
-                      : <Text style={styles.boostBtnText}>🚀 Booster 30 jours</Text>}
+                      : <Text style={styles.boostBtnText}>🚀 Booster {BOOST_DAYS} jours</Text>}
                   </TouchableOpacity>
                 ) : null}
 

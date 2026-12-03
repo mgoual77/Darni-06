@@ -17,7 +17,8 @@ import { GOOGLE_PLACES_API_KEY } from '../lib/config';
 import { PhoneInput } from '../components/PhoneInput';
 import { isValidPhone } from '../lib/phone';
 
-const MAX_FREE = 5;
+import { FREE_LISTINGS, BOOST_DAYS, BOOST_PRICE, AGENT_PRICE } from '../lib/pricing';
+const MAX_FREE = FREE_LISTINGS;
 const GOOGLE_API_KEY = GOOGLE_PLACES_API_KEY;
 
 // Note : liste complète des 48 wilayas (lib/wilayas.ts) — un champ obligatoire de
@@ -44,7 +45,7 @@ function formatPriceLabel(val: string): string {
 }
 
 /* ─────────────────────────────────────────────
-   ÉCRAN PAYWALL — limite 5 annonces atteinte
+   ÉCRAN PAYWALL — limite d'annonces gratuites atteinte
 ───────────────────────────────────────────── */
 function PaywallScreen({ used, navigation }: { used: number; navigation: any }) {
   const insets = useSafeAreaInsets();
@@ -78,7 +79,7 @@ function PaywallScreen({ used, navigation }: { used: number; navigation: any }) 
             <View style={styles.proBadge}><Text style={styles.proBadgeText}>OFFRE AGENT</Text></View>
             <Text style={styles.proCardTitle}>Devenez agent Darni</Text>
             <View style={styles.priceRow}>
-              <Text style={styles.proPrice}>2,99 €</Text>
+              <Text style={styles.proPrice}>{AGENT_PRICE}</Text>
               <Text style={styles.proPriceSuffix}> / mois</Text>
             </View>
           </View>
@@ -86,7 +87,7 @@ function PaywallScreen({ used, navigation }: { used: number; navigation: any }) 
             {[
               'Annonces illimitées',
               'Badge Agent et fiche dans l\'annuaire des agences',
-              'Boost d\'annonce à 0,99 € pour 30 jours',
+              `Boost d'annonce à ${BOOST_PRICE} pour ${BOOST_DAYS} jours`,
               'Contacts directs : appel et WhatsApp',
             ].map((f, i) => (
               <View key={i} style={styles.proFeatureRow}>
@@ -301,7 +302,7 @@ export function PostScreen({ navigation }: any) {
       const shareText = `${title} — ${formatPriceLabel(form.price)}${form.transaction === 'location' ? '/mois' : ''} · ${place}\nVoir l'annonce sur Darni : https://darni.app`;
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
       const reset = () => { setStep(0); setPhotos([]); setForm({ ...EMPTY_FORM, phone: form.phone, whatsapp: form.whatsapp }); };
-      Alert.alert('Annonce publiée !', 'Elle est maintenant visible sur Darni. Boostez-la pour apparaître à la une pendant 30 jours, ou partagez-la pour être contacté plus vite.', [
+      Alert.alert('Annonce publiée !', `Elle est maintenant visible sur Darni. Boostez-la pour apparaître à la une pendant ${BOOST_DAYS} jours, ou partagez-la pour être contacté plus vite.`, [
         { text: 'Booster / Voir mes annonces', onPress: () => { reset(); navigation.navigate('MesAnnonces'); } },
         { text: 'Partager', onPress: () => { Share.share({ message: shareText }).catch(() => {}); reset(); } },
         { text: 'Terminer', style: 'cancel', onPress: reset },

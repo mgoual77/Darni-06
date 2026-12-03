@@ -33,7 +33,7 @@ export function AgentsScreen({ navigation }: any) {
       // et la wilaya la plus fréquente de leurs biens.
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, full_name, phone, badge_level, avatar_url, listings:listings(wilaya)')
+        .select('id, full_name, agency_name, account_type, phone, badge_level, avatar_url, listings:listings(wilaya)')
         .not('listings', 'is', null);
 
       if (!isMounted) return;
@@ -55,7 +55,7 @@ export function AgentsScreen({ navigation }: any) {
           const topWilaya = Object.entries(wilayaCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—';
           return {
             id: p.id,
-            name: p.full_name ?? 'Agent Darni',
+            name: (p.account_type === 'professionnel' && p.agency_name) ? p.agency_name : (p.full_name ?? 'Agent Darni'),
             wilaya: topWilaya,
             listings: p.listings.length,
             verified: p.badge_level === 'verified' || p.badge_level === 'pro',

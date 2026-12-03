@@ -34,8 +34,8 @@ Darni est une plateforme de mise en relation immobilière. Darni n'est pas parti
 Les utilisateurs s'engagent à publier des annonces exactes, conformes à la réalité, avec des photos et des informations dont ils ont le droit de disposer. Il est interdit de publier le contenu d'un tiers sans son autorisation, de fausses annonces ou des annonces trompeuses. Darni peut supprimer tout contenu inapproprié et suspendre un compte en cas d'abus.
 
 4. ANNONCES GRATUITES ET OFFRES PAYANTES
-Chaque utilisateur peut publier jusqu'à 5 annonces gratuitement. Au-delà, un abonnement Pro sera requis.
-L'option « Booster » met une annonce en avant (page d'accueil et début des résultats) pendant 30 jours. Elle est gratuite pendant la période de lancement. Si elle devient payante, le prix vous sera clairement indiqué avant tout paiement.
+Chaque utilisateur peut publier jusqu'à 3 annonces gratuitement. Au-delà, le forfait Agent (annonces illimitées) est requis.
+L'option « Booster » met une annonce en avant (page d'accueil et début des résultats) pendant 7 jours. Elle est gratuite pendant la période de lancement. Si elle devient payante, le prix vous sera clairement indiqué avant tout paiement.
 
 5. SIGNALEMENT
 Vous pouvez signaler une annonce depuis sa fiche. Darni examine les signalements et peut retirer les annonces concernées.
