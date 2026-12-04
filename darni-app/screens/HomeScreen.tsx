@@ -10,6 +10,7 @@ import {
   StyleSheet, Image, ActivityIndicator,
   Dimensions, StatusBar, Alert,
 } from 'react-native';
+import { FREE_LISTINGS } from '../lib/pricing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GooglePlacesAutocomplete } from 'react-native-google-places-autocomplete';
 import { supabase } from '../lib/supabase';
@@ -251,7 +252,7 @@ export function HomeScreen({ navigation }: any) {
             <View style={{ flex: 1 }}>
               <View style={styles.ctaNewBadge}><Text style={styles.ctaNewText}>100 % GRATUIT</Text></View>
               <Text style={styles.ctaTitle}>Vendez ou louez{'\n'}avec confiance</Text>
-              <Text style={styles.ctaSub}>Publiez gratuitement vos 5 premières annonces</Text>
+              <Text style={styles.ctaSub}>Publiez gratuitement vos {FREE_LISTINGS} premières annonces</Text>
             </View>
             <View style={styles.ctaArrow}>
               <Text style={{ color: '#00513F', fontSize: 20, fontWeight: '700' }}>→</Text>

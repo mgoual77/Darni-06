@@ -254,7 +254,7 @@ export function ProfileScreen({ navigation }: any) {
         {/* Déconnexion */}
         <View style={[styles.section, { marginBottom: 8 }]}>
           <View style={styles.menuCard}>
-            <MenuItem icon="⏻" label="Se déconnecter" danger onPress={handleSignOut} />
+            <MenuItem icon="↩" label="Se déconnecter" danger onPress={handleSignOut} />
           </View>
         </View>
 
