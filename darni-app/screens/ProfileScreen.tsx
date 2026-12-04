@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
-import { FREE_LISTINGS, BOOST_DAYS, BOOST_PRICE, AGENT_PRICE } from '../lib/pricing';
+import { FREE_LISTINGS } from '../lib/pricing';
 import { PhoneInput } from '../components/PhoneInput';
 import { isValidPhone } from '../lib/phone';
 import { BLUE, DARK, GRAY, GRAY_LT, BORDER, BG } from '../lib/theme';
@@ -233,12 +233,16 @@ export function ProfileScreen({ navigation }: any) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Développez votre activité</Text>
           <View style={styles.menuCard}>
-            <MenuItem icon="🚀" label="Booster mes annonces"
-              sublabel={`${BOOST_PRICE} · ${BOOST_DAYS} jours en tête de l'accueil`}
-              onPress={() => navigation.navigate('MesAnnonces', { boost: true })} />
-            <View style={styles.menuSep} />
+            {nbListings >= 1 && (
+              <>
+                <MenuItem icon="🚀" label="Booster mes annonces"
+                  sublabel="Passez vos annonces en tête de l'accueil"
+                  onPress={() => navigation.navigate('MesAnnonces', { boost: true })} />
+                <View style={styles.menuSep} />
+              </>
+            )}
             <MenuItem icon="★" label={accountType === 'professionnel' ? 'Mon profil agent' : 'Devenir agent'}
-              sublabel={accountType === 'professionnel' ? 'Annonces illimitées activées' : `${AGENT_PRICE}/mois · annonces illimitées`}
+              sublabel={accountType === 'professionnel' ? 'Annonces illimitées activées' : 'Publiez sans limite, avec votre profil agence'}
               onPress={() => navigation.navigate('DevenirAgent')} />
             {accountType === 'professionnel' && (
               <>
