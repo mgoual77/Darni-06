@@ -28,6 +28,7 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
   const [error,      setError]      = useState('');
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [boostingId,  setBoostingId]  = useState<string | null>(null);
+  const [isAgent,     setIsAgent]     = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,6 +39,8 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
       setLoading(false);
       return;
     }
+    supabase.from('profiles').select('account_type').eq('id', user.id).single()
+      .then(({ data: p }) => setIsAgent(p?.account_type === 'professionnel'));
     const { data, error: fetchError } = await supabase
       .from('listings')
       .select('*')
@@ -138,7 +141,16 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 80, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        {boostMode && (
+        {boostMode && !isAgent && (
+          <View style={[styles.quotaBox, { backgroundColor: '#FEF3C7', borderColor: '#FCD34D' }]}>
+            <Text style={styles.quotaTitle}>🚀 Le boost est réservé aux agents</Text>
+            <Text style={styles.quotaSub}>Passez en compte agent / agence pour mettre vos annonces à la une.</Text>
+            <TouchableOpacity style={styles.boostBtn} onPress={() => navigation.navigate('DevenirAgent')}>
+              <Text style={styles.boostBtnText}>Découvrir l&apos;offre agent</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {boostMode && isAgent && (
           <View style={[styles.quotaBox, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
             <Text style={styles.quotaTitle}>🚀 Choisissez l&apos;annonce à booster</Text>
             <Text style={styles.quotaSub}>Appuyez sur « Booster » sous l&apos;annonce de votre choix : {BOOST_DAYS} jours à la une.</Text>
@@ -181,7 +193,7 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
             </Text>
             <TouchableOpacity
               style={styles.publishBtn}
-              onPress={() => navigation.navigate('Main', { screen: 'Publier' })}
+              onPress={() => navigation.navigate('Publier')}
             >
               <Text style={styles.publishBtnText}>Publier une annonce</Text>
             </TouchableOpacity>
@@ -218,12 +230,13 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
                   )}
                 </View>
                 <Text style={styles.price}>{smartPrice(listing.price, listing.transaction)}</Text>
+                {!!listing.listing_number && <Text style={styles.location}>Annonce n° {listing.listing_number}</Text>}
                 <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
                 <Text style={styles.location}>📍 {location || listing.wilaya}</Text>
 
                 {boosted ? (
                   <Text style={styles.boostUntil}>Boostée jusqu&apos;au {formatShortDate(listing.featured_until)}</Text>
-                ) : isActive ? (
+                ) : isActive && isAgent ? (
                   <TouchableOpacity style={styles.boostBtn} disabled={isBoosting} onPress={() => handleBoost(listing)}>
                     {isBoosting
                       ? <ActivityIndicator size="small" color="#fff" />

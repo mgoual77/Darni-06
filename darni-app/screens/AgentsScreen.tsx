@@ -11,7 +11,7 @@ import { BLUE, DARK, GRAY, GRAY_LT, BORDER } from '../lib/theme';
 import { AgentAvatar, colorFor } from '../components/AgentAvatar';
 
 type AgentRow = {
-  id: string; name: string; wilaya: string; listings: number;
+  id: string; agentNumber?: number | null; name: string; wilaya: string; listings: number;
   verified: boolean; color: string; phone: string; avatarUrl: string | null;
 };
 
@@ -33,7 +33,7 @@ export function AgentsScreen({ navigation }: any) {
       // et la wilaya la plus fréquente de leurs biens.
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, full_name, agency_name, account_type, phone, badge_level, avatar_url, listings:listings(wilaya)')
+        .select('id, full_name, agency_name, account_type, phone, badge_level, avatar_url, agent_number, listings:listings(wilaya)')
         .not('listings', 'is', null);
 
       if (!isMounted) return;
@@ -55,6 +55,7 @@ export function AgentsScreen({ navigation }: any) {
           const topWilaya = Object.entries(wilayaCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—';
           return {
             id: p.id,
+            agentNumber: p.agent_number ?? null,
             name: (p.account_type === 'professionnel' && p.agency_name) ? p.agency_name : (p.full_name ?? 'Agent Darni'),
             wilaya: topWilaya,
             listings: p.listings.length,

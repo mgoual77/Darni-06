@@ -233,7 +233,7 @@ export function ProfileScreen({ navigation }: any) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Développez votre activité</Text>
           <View style={styles.menuCard}>
-            {nbListings >= 1 && (
+            {accountType === 'professionnel' && nbListings >= 1 && (
               <>
                 <MenuItem icon="🚀" label="Booster mes annonces"
                   sublabel="Passez vos annonces en tête de l'accueil"

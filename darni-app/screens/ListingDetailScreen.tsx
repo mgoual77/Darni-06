@@ -77,7 +77,7 @@ export function ListingDetailScreen({ route, navigation }: any) {
   const waLink = waBase ? `${waBase}?text=${encodeURIComponent(waText)}` : '';
   const telLink = buildTel(listing.phone ?? listing.whatsapp);
   const location = [listing.quartier, listing.commune, listing.wilaya].filter(Boolean).join(', ');
-  const refCode = listing.id?.toString().slice(0, 8).toUpperCase() ?? '—';
+  const refCode = listing.listing_number ? String(listing.listing_number) : (listing.id?.toString().slice(0, 8).toUpperCase() ?? '—');
   const amenities = listing.amenities ?? [];
 
   const stats = [
@@ -242,7 +242,7 @@ export function ListingDetailScreen({ route, navigation }: any) {
           )}
           {listing.title && <Text style={styles.title}>{listing.title}</Text>}
           <Text style={styles.refText}>
-            Réf. #{refCode}
+            Annonce n° {refCode}
             {listing.created_at && ` · ${new Date(listing.created_at).toLocaleDateString('fr-DZ', { day: 'numeric', month: 'long', year: 'numeric' })}`}
           </Text>
         </View>

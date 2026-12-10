@@ -96,6 +96,7 @@ export function AgentProfileScreen({ route, navigation }: any) {
             )}
           </View>
 
+          {!!agent.agentNumber && <Text style={styles.agentMeta}>Agent n° {agent.agentNumber}</Text>}
           {!!agent.wilaya && <Text style={styles.agentMeta}>{agent.wilaya}</Text>}
 
           <View style={styles.statsRow}>
