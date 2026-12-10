@@ -91,6 +91,16 @@ function PersonIcon({ color }: { color: string }) {
   );
 }
 
+function MapPinIcon({ color }: { color: string }) {
+  return (
+    <View style={{ alignItems: 'center', justifyContent: 'center', height: 24 }}>
+      <View style={{ width: 16, height: 16, borderRadius: 8, borderBottomRightRadius: 0, backgroundColor: color, transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
+      </View>
+    </View>
+  );
+}
+
 function DotsIcon({ color }: { color: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', height: 24 }}>
@@ -103,13 +113,7 @@ function DotsIcon({ color }: { color: string }) {
 
 function TabIcon({ label, active }: { label: string; active: boolean }) {
   const color = active ? BLUE : GRAY;
-  if (label === 'Publier') {
-    return (
-      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: BLUE, justifyContent: 'center', alignItems: 'center', marginBottom: 4 }}>
-        <Text style={{ fontSize: 26, color: '#fff', fontWeight: '400', lineHeight: 30 }}>+</Text>
-      </View>
-    );
-  }
+  if (label === 'Carte') return <MapPinIcon color={color} />;
   if (label === 'Connexion') return <PersonIcon color={color} />;
   if (label === 'Plus')      return <DotsIcon color={color} />;
   const icons: Record<string, string> = { Accueil: '⌂', Recherche: '⌕' };
@@ -168,7 +172,7 @@ function TabNavigator() {
     >
       <Tab.Screen name="Accueil"   component={HomeScreen}   />
       <Tab.Screen name="Recherche" component={SearchScreen} />
-      <Tab.Screen name="Publier"   component={PostScreen}   options={{ tabBarLabel: '' }} />
+      <Tab.Screen name="Carte"     component={MapScreen}    />
       <Tab.Screen name="Connexion" component={ConnexionTab} options={{ tabBarLabel: 'Mon espace' }} />
       <Tab.Screen name="Plus"      component={MoreScreen}   />
     </Tab.Navigator>
@@ -209,6 +213,7 @@ export default function App() {
               <Stack.Screen name="Favoris"       component={FavoritesScreen}     />
               <Stack.Screen name="AgentProfile"  component={AgentProfileScreen}  />
               <Stack.Screen name="Map"           component={MapScreen}           />
+              <Stack.Screen name="Publier"       component={PostScreen}          />
               <Stack.Screen name="About"         component={AboutScreen}         />
               <Stack.Screen name="Settings"      component={SettingsScreen}      />
               <Stack.Screen name="DevenirAgent"  component={DevenirAgentScreen}  />

@@ -118,10 +118,14 @@ export function MapScreen({ navigation, route }: any) {
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={{ fontSize: 22, color: DARK }}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Vue carte</Text>
+        {route?.name === 'Carte' ? (
+          <View style={{ width: 36 }} />
+        ) : (
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Text style={{ fontSize: 22, color: DARK }}>←</Text>
+          </TouchableOpacity>
+        )}
+        <Text style={styles.headerTitle}>Carte</Text>
         <View style={{ width: 36 }} />
       </View>
 

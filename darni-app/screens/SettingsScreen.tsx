@@ -107,6 +107,15 @@ export function SettingsScreen({ navigation }: any) {
           <Row icon="📋" label="Mes annonces" onPress={() => navigation.navigate('MesAnnonces')} />
         </View>
 
+        <Text style={styles.section}>Annonces & agents</Text>
+        <View style={styles.card}>
+          <Row icon="+" label="Publier une annonce" sublabel="3 annonces gratuites, illimité pour les agents"
+            onPress={() => navigation.navigate('Publier')} />
+          <View style={styles.sep} />
+          <Row icon="★" label="Espace agent / agence" sublabel="Annonces illimitées, profil agence, boost"
+            onPress={() => navigation.navigate('DevenirAgent')} />
+        </View>
+
         <Text style={styles.section}>Assistance</Text>
         <View style={styles.card}>
           <Row icon="✉" label="Nous contacter" sublabel={SUPPORT_EMAIL}

@@ -102,7 +102,7 @@ function PaywallScreen({ used, navigation }: { used: number; navigation: any }) 
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.backFreeBtn}
-          onPress={() => navigation.navigate('Accueil')}>
+          onPress={() => navigation.navigate('Main', { screen: 'Accueil' })}>
           <Text style={styles.backFreeBtnText}>Plus tard</Text>
         </TouchableOpacity>
 
@@ -131,11 +131,11 @@ function LoginRequiredScreen({ navigation }: { navigation: any }) {
         Créez un compte gratuit pour publier vos annonces et les gérer facilement.
       </Text>
       <TouchableOpacity style={styles.loginBtn}
-        onPress={() => navigation.navigate('Connexion')}>
+        onPress={() => navigation.navigate('Main', { screen: 'Connexion' })}>
         <Text style={styles.loginBtnText}>Se connecter / S&apos;inscrire</Text>
       </TouchableOpacity>
       <TouchableOpacity style={{ marginTop: 14 }}
-        onPress={() => navigation.navigate('Accueil')}>
+        onPress={() => navigation.navigate('Main', { screen: 'Accueil' })}>
         <Text style={{ color: GRAY, fontSize: 14 }}>Retour à l&apos;accueil</Text>
       </TouchableOpacity>
     </View>
@@ -330,37 +330,22 @@ export function PostScreen({ navigation }: any) {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
-      {/* HEADER — fix SafeAreaView Samsung */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+      {/* HEADER */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.headerTop}>
-          <Text style={styles.headerTitle}>Publier une annonce</Text>
-          <View style={[
-            styles.quotaBadge,
-            !isAgent && listingCount >= MAX_FREE - 1 && { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }
-          ]}>
-            <Text style={[
-              styles.quotaText,
-              !isAgent && listingCount >= MAX_FREE - 1 && { color: '#EF4444' }
-            ]}>
-              {isAgent ? 'Agent · illimité' : `${MAX_FREE - listingCount} gratuite${MAX_FREE - listingCount > 1 ? 's' : ''} restante${MAX_FREE - listingCount > 1 ? 's' : ''}`}
+          <TouchableOpacity onPress={() => (step > 0 ? setStep(st => st - 1) : navigation.goBack())} hitSlop={10} style={styles.headerBack}>
+            <Text style={{ fontSize: 22, color: DARK }}>←</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>Publier une annonce</Text>
+            <Text style={styles.headerSub}>
+              Étape {step + 1} sur {STEPS.length} · {STEPS[step]}
+              {'  '}·{'  '}{isAgent ? 'Agent, illimité' : `${Math.max(MAX_FREE - listingCount, 0)} gratuite${MAX_FREE - listingCount > 1 ? 's' : ''} restante${MAX_FREE - listingCount > 1 ? 's' : ''}`}
             </Text>
           </View>
         </View>
-        <Text style={styles.headerSub}>Gratuit · Rapide · Efficace</Text>
         <View style={styles.progressBar}>
           <View style={[styles.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} />
-        </View>
-        <View style={styles.stepsRow}>
-          {STEPS.map((s, i) => (
-            <View key={s} style={styles.stepItem}>
-              <View style={[styles.stepCircle, i < step && styles.stepDone, i === step && styles.stepActive]}>
-                <Text style={[styles.stepNum, i <= step && styles.stepNumActive]}>
-                  {i < step ? '✓' : i + 1}
-                </Text>
-              </View>
-              <Text style={[styles.stepLabel, i === step && styles.stepLabelActive]}>{s}</Text>
-            </View>
-          ))}
         </View>
       </View>
 
@@ -403,7 +388,7 @@ export function PostScreen({ navigation }: any) {
         {/* ÉTAPE 1 */}
         {step === 1 && (
           <View style={styles.stepContent}>
-            <Text style={styles.sectionLabel}>Transaction</Text>
+            <Text style={styles.sectionLabel}>Je souhaite</Text>
             <View style={styles.transRow}>
               {[{ val: 'vente', label: 'Vendre' }, { val: 'location', label: 'Louer' }].map(opt => (
                 <TouchableOpacity key={opt.val} onPress={() => update('transaction', opt.val)}
@@ -490,7 +475,6 @@ export function PostScreen({ navigation }: any) {
             <View style={styles.specsRow}>
               {[
                 { key: 'surface',  label: 'Surface (m²)', ph: '90' },
-                { key: 'bedrooms', label: 'Chambres',     ph: '3'  },
                 { key: 'rooms',    label: 'Pièces',       ph: '4'  },
               ].map(f => (
                 <View key={f.key} style={{ flex: 1 }}>
@@ -501,6 +485,19 @@ export function PostScreen({ navigation }: any) {
                     placeholderTextColor={GRAY_LT} />
                 </View>
               ))}
+            </View>
+
+            <Text style={styles.sectionLabel}>Chambres</Text>
+            <View style={styles.typeGrid}>
+              {['1', '2', '3', '4', '5', '6+'].map(n => {
+                const val = n === '6+' ? '6' : n;
+                return (
+                  <TouchableOpacity key={n} onPress={() => update('bedrooms', form.bedrooms === val ? '' : val)}
+                    style={[styles.bedChip, form.bedrooms === val && styles.typeChipActive]}>
+                    <Text style={[styles.typeChipText, form.bedrooms === val && styles.typeChipTextActive]}>{n}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             <Text style={styles.sectionLabel}>Description</Text>
@@ -552,7 +549,7 @@ export function PostScreen({ navigation }: any) {
       <View style={[styles.footer, { paddingBottom: insets.bottom || 16 }]}>
         {step > 0 && (
           <TouchableOpacity style={styles.backBtn} onPress={() => setStep(s => s - 1)}>
-            <Text style={styles.backBtnText}>← Retour</Text>
+            <Text style={styles.backBtnText}>Retour</Text>
           </TouchableOpacity>
         )}
         {step < STEPS.length - 1 ? (
@@ -560,7 +557,7 @@ export function PostScreen({ navigation }: any) {
             style={[styles.nextBtn, !canGoNext() && styles.nextBtnDisabled]}
             onPress={() => canGoNext() && setStep(s => s + 1)}
             disabled={!canGoNext()}>
-            <Text style={styles.nextBtnText}>Suivant →</Text>
+            <Text style={styles.nextBtnText}>Continuer</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity style={styles.submitBtn} onPress={submit} disabled={loading}>
@@ -592,13 +589,14 @@ const styles = StyleSheet.create({
   coverTagText:  { color: '#fff', fontSize: 10, fontWeight: '800' },
   photoCount:    { marginTop: 10, fontSize: 12, color: GRAY },
 
-  header:       { backgroundColor: '#fff', paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: BORDER },
-  headerTop:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
-  headerTitle:  { fontSize: 18, fontWeight: '800', color: DARK },
-  headerSub:    { fontSize: 12, color: GRAY_LT, marginBottom: 12 },
+  header:       { backgroundColor: '#fff', paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: BORDER },
+  headerBack:   { width: 36, height: 36, justifyContent: 'center' },
+  headerTop:    { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  headerTitle:  { fontSize: 16, fontWeight: '700', color: DARK },
+  headerSub:    { fontSize: 11, color: GRAY },
   quotaBadge:   { backgroundColor: '#EEF2FF', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#C7D2FE' },
   quotaText:    { fontSize: 11, fontWeight: '700', color: BLUE },
-  progressBar:  { height: 3, backgroundColor: '#E5E7EB', borderRadius: 2, marginBottom: 12, overflow: 'hidden' },
+  progressBar:  { height: 3, backgroundColor: '#E5E7EB', borderRadius: 2, overflow: 'hidden' },
   progressFill: { height: 3, backgroundColor: BLUE, borderRadius: 2 },
   stepsRow:     { flexDirection: 'row', justifyContent: 'space-around' },
   stepItem:     { alignItems: 'center', gap: 4 },
@@ -612,27 +610,28 @@ const styles = StyleSheet.create({
 
   body:        { padding: 16, paddingBottom: 100 },
   stepContent: { gap: 4 },
-  sectionLabel:{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 8, marginTop: 14 },
+  sectionLabel:{ fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 8, marginTop: 18 },
 
   transRow:        { flexDirection: 'row', gap: 12, marginBottom: 4 },
-  transCard:       { flex: 1, paddingVertical: 14, borderRadius: 12, borderWidth: 2, borderColor: BORDER, backgroundColor: '#fff', alignItems: 'center' },
+  transCard:       { flex: 1, paddingVertical: 11, borderRadius: 10, borderWidth: 1, borderColor: BORDER, backgroundColor: '#fff', alignItems: 'center' },
   transCardActive: { borderColor: BLUE, backgroundColor: '#EEF2FF' },
-  transLabel:      { fontSize: 14, fontWeight: '600', color: GRAY },
+  transLabel:      { fontSize: 13, fontWeight: '500', color: GRAY },
   transLabelActive:{ color: BLUE },
 
   typeGrid:          { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
-  typeChip:          { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5, borderColor: BORDER, backgroundColor: '#fff' },
+  typeChip:          { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: BORDER, backgroundColor: '#fff' },
+  bedChip:           { minWidth: 48, alignItems: 'center', paddingVertical: 9, borderRadius: 8, borderWidth: 1, borderColor: BORDER, backgroundColor: '#fff' },
   typeChipActive:    { borderColor: BLUE, backgroundColor: '#EEF2FF' },
   typeChipText:      { fontSize: 12, fontWeight: '500', color: GRAY },
   typeChipTextActive:{ color: BLUE, fontWeight: '700' },
 
   wilayaGrid:          { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
-  wilayaChip:          { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5, borderColor: BORDER, backgroundColor: '#fff' },
+  wilayaChip:          { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: BORDER, backgroundColor: '#fff' },
   wilayaChipActive:    { borderColor: BLUE, backgroundColor: '#EEF2FF' },
   wilayaChipText:      { fontSize: 12, fontWeight: '500', color: GRAY },
   wilayaChipTextActive:{ color: BLUE, fontWeight: '700' },
 
-  input:       { backgroundColor: '#fff', borderWidth: 1.5, borderColor: BORDER, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: DARK, marginBottom: 4 },
+  input:       { backgroundColor: '#fff', borderWidth: 1, borderColor: BORDER, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: DARK, marginBottom: 4 },
   textarea:    { height: 90, textAlignVertical: 'top' },
   priceWrap:   { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1.5, borderColor: BORDER, borderRadius: 10, paddingRight: 12, marginBottom: 4 },
   priceSuffix: { fontSize: 13, color: GRAY_LT, fontWeight: '600' },
