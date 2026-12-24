@@ -104,7 +104,7 @@ export function ListingDetailScreen({ route, navigation }: any) {
   const onShare = async () => {
     try {
       await Share.share({
-        message: `${listing.title ?? 'Bien immobilier'} — ${smartPrice(listing.price, listing.transaction)} sur Darni.app`,
+        message: `${listing.title ?? 'Bien immobilier'} — ${smartPrice(listing.price, listing.transaction)}\nVoir l'annonce : https://darni.app/listing/${listing.id}`,
       });
     } catch {}
   };

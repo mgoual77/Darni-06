@@ -282,7 +282,7 @@ export function PostScreen({ navigation }: any) {
       const autoTitle = `${TYPE_LABELS[form.type] ?? form.type}${form.surface ? ` ${form.surface} m²` : ''} à ${place}`;
       const title = form.title.trim() || autoTitle;
       setUploadLabel('Publication…');
-      const { error } = await supabase.from('listings').insert([{
+      const { data: created, error } = await supabase.from('listings').insert([{
         transaction:  form.transaction,
         type:         form.type,
         title,
@@ -301,14 +301,14 @@ export function PostScreen({ navigation }: any) {
         photos:       photoUrls,
         status:       'active',
         user_id:      user.id,
-      }]);
+      }]).select('id').single();
       if (error) {
         supabase.storage.from('listing-photos')
           .remove(photoUrls.map(u => u.split('/listing-photos/')[1]).filter(Boolean)).catch(() => {});
         throw error;
       }
       setListingCount(c => c + 1);
-      const shareText = `${title} — ${formatPriceLabel(form.price)}${form.transaction === 'location' ? '/mois' : ''} · ${place}\nVoir l'annonce sur Darni : https://darni.app`;
+      const shareText = `${title} — ${formatPriceLabel(form.price)}${form.transaction === 'location' ? '/mois' : ''} · ${place}\nVoir l'annonce : https://darni.app/listing/${created?.id ?? ''}`;
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
       const reset = () => { setMoreOpen(false); setPhotos([]); setForm({ ...EMPTY_FORM, phone: form.phone, whatsapp: form.whatsapp }); };
       Alert.alert(

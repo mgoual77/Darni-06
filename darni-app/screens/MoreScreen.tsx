@@ -57,6 +57,10 @@ export function MoreScreen({ navigation }: any) {
               sublabel="Trouvez un professionnel"
               onPress={goAgences} />
             <View style={styles.sep} />
+            <MenuItem icon="🔔" label="Mes alertes"
+              sublabel="Soyez prévenu des nouvelles annonces"
+              onPress={() => navigation.navigate('Alertes')} />
+            <View style={styles.sep} />
             <MenuItem icon="⊕" label="Vue carte"
               sublabel="Explorer les biens sur la carte"
               onPress={goMap} />

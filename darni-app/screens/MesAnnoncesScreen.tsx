@@ -29,6 +29,7 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [boostingId,  setBoostingId]  = useState<string | null>(null);
   const [isAgent,     setIsAgent]     = useState(false);
+  const [stats,       setStats]       = useState<Record<string, { views: number; contacts: number }>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,6 +53,19 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
       setListings([]);
     } else {
       setListings(data ?? []);
+      const ids = (data ?? []).map((l: any) => l.id);
+      if (ids.length) {
+        Promise.all([
+          supabase.from('listing_views').select('listing_id').in('listing_id', ids),
+          supabase.from('contacts').select('listing_id').in('listing_id', ids),
+        ]).then(([v, c]) => {
+          const acc: Record<string, { views: number; contacts: number }> = {};
+          ids.forEach((id: string) => { acc[id] = { views: 0, contacts: 0 }; });
+          (v.data ?? []).forEach((r: any) => { if (acc[r.listing_id]) acc[r.listing_id].views++; });
+          (c.data ?? []).forEach((r: any) => { if (acc[r.listing_id]) acc[r.listing_id].contacts++; });
+          setStats(acc);
+        }).catch(() => {});
+      }
     }
     setLoading(false);
   }, []);
@@ -233,6 +247,9 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
                 </View>
                 <Text style={styles.price}>{smartPrice(listing.price, listing.transaction)}</Text>
                 {!!listing.listing_number && <Text style={styles.location}>Annonce n° {listing.listing_number}</Text>}
+                {stats[listing.id] && (
+                  <Text style={styles.statsLine}>👁 {stats[listing.id].views} vue{stats[listing.id].views > 1 ? 's' : ''}  ·  💬 {stats[listing.id].contacts} contact{stats[listing.id].contacts > 1 ? 's' : ''}</Text>
+                )}
                 <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
                 <Text style={styles.location}>📍 {location || listing.wilaya}</Text>
 
@@ -296,6 +313,7 @@ const styles = StyleSheet.create({
 
   boostBadge:     { backgroundColor: '#FEF3C7', borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 6 },
   boostBadgeText: { fontSize: 11, fontWeight: '800', color: '#92400E' },
+  statsLine:      { marginTop: 4, fontSize: 12, fontWeight: '600', color: '#374151' },
   boostBtn:       { marginTop: 10, backgroundColor: BLUE, borderRadius: 8, paddingVertical: 9, alignItems: 'center' },
   boostBtnText:   { color: '#fff', fontSize: 12, fontWeight: '800' },
   boostUntil:     { marginTop: 10, fontSize: 12, fontWeight: '600', color: '#92400E' },
