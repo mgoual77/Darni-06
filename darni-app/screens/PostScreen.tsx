@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  StyleSheet, Alert, ActivityIndicator, StatusBar, Image, Share,
+  StyleSheet, Alert, ActivityIndicator, StatusBar, Image, Share, Modal, FlatList, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -25,7 +25,6 @@ const GOOGLE_API_KEY = GOOGLE_PLACES_API_KEY;
 // publication doit couvrir toutes les wilayas, pas seulement les plus grandes villes.
 const TYPES = Object.entries(TYPE_LABELS).map(([key, label]) => ({ key, label }));
 
-const STEPS = ['Photos', 'Type', 'Détails', 'Contact'];
 const MAX_PHOTOS = 10;
 const DRAFT_KEY  = 'darni_post_draft_v1';
 const EMPTY_FORM = {
@@ -151,7 +150,9 @@ export function PostScreen({ navigation }: any) {
   const [user,         setUser]         = useState<any>(null);
   const [listingCount, setListingCount] = useState(0);
   const [isAgent, setIsAgent] = useState(false);
-  const [step,         setStep]         = useState(0);
+  const [wilayaOpen,   setWilayaOpen]   = useState(false);
+  const [wilayaQuery,  setWilayaQuery]  = useState('');
+  const [moreOpen,     setMoreOpen]     = useState(false);
   const [loading,      setLoading]      = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [photos,       setPhotos]       = useState<PickedPhoto[]>([]);
@@ -255,14 +256,22 @@ export function PostScreen({ navigation }: any) {
     return urls;
   };
 
-  const canGoNext = () => {
-    if (step === 0) return photos.length > 0;
-    if (step === 1) return form.type !== '' && form.wilaya !== '';
-    if (step === 2) return form.price !== '' && Number(form.price) > 0;
-    return true;
+  const canSubmit =
+    photos.length > 0 && form.type !== '' && form.wilaya !== '' &&
+    Number(form.price) > 0 && isValidPhone(form.phone);
+
+  const missingHint = () => {
+    if (photos.length === 0) return 'Ajoutez au moins une photo';
+    if (!form.type) return 'Choisissez le type de bien';
+    if (!Number(form.price)) return 'Indiquez le prix';
+    if (!form.wilaya) return 'Choisissez la wilaya';
+    if (!isValidPhone(form.phone)) return 'Entrez un numéro de téléphone valide';
+    return '';
   };
 
   const submit = async () => {
+    const hint = missingHint();
+    if (hint) { Alert.alert('Presque fini', hint + '.'); return; }
     if (!form.phone || !isValidPhone(form.phone)) { Alert.alert('Numéro invalide', 'Choisissez le pays et entrez un numéro de téléphone valide.'); return; }
     if (form.whatsapp && !isValidPhone(form.whatsapp)) { Alert.alert('WhatsApp invalide', 'Vérifiez le numéro WhatsApp ou laissez le champ vide.'); return; }
     if (!user)       { Alert.alert('Connexion requise', 'Reconnectez-vous pour publier.'); return; }
@@ -301,12 +310,18 @@ export function PostScreen({ navigation }: any) {
       setListingCount(c => c + 1);
       const shareText = `${title} — ${formatPriceLabel(form.price)}${form.transaction === 'location' ? '/mois' : ''} · ${place}\nVoir l'annonce sur Darni : https://darni.app`;
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
-      const reset = () => { setStep(0); setPhotos([]); setForm({ ...EMPTY_FORM, phone: form.phone, whatsapp: form.whatsapp }); };
-      Alert.alert('Annonce publiée !', `Elle est maintenant visible sur Darni. Boostez-la pour apparaître à la une pendant ${BOOST_DAYS} jours, ou partagez-la pour être contacté plus vite.`, [
-        { text: 'Booster / Voir mes annonces', onPress: () => { reset(); navigation.navigate('MesAnnonces'); } },
-        { text: 'Partager', onPress: () => { Share.share({ message: shareText }).catch(() => {}); reset(); } },
-        { text: 'Terminer', style: 'cancel', onPress: reset },
-      ]);
+      const reset = () => { setMoreOpen(false); setPhotos([]); setForm({ ...EMPTY_FORM, phone: form.phone, whatsapp: form.whatsapp }); };
+      Alert.alert(
+        'Annonce publiée !',
+        isAgent
+          ? `Elle est maintenant visible sur Darni (n° d'annonce attribué automatiquement). Boostez-la pour apparaître à la une pendant ${BOOST_DAYS} jours, ou partagez-la.`
+          : "Elle est maintenant visible sur Darni. Partagez-la pour être contacté plus vite.",
+        [
+          { text: 'Voir mes annonces', onPress: () => { reset(); navigation.navigate('MesAnnonces'); } },
+          { text: 'Partager', onPress: () => { Share.share({ message: shareText }).catch(() => {}); reset(); } },
+          { text: 'Terminer', style: 'cancel', onPress: reset },
+        ],
+      );
     } catch (e: any) {
       Alert.alert('Erreur', e?.message ?? "La publication a échoué. Vérifiez votre connexion et réessayez.");
     } finally {
@@ -325,108 +340,134 @@ export function PostScreen({ navigation }: any) {
   if (!user) return <LoginRequiredScreen navigation={navigation} />;
   if (listingCount >= MAX_FREE && !isAgent) return <PaywallScreen used={listingCount} navigation={navigation} />;
 
-  /* ── Formulaire normal ── */
+  /* ── Formulaire en une seule page ── */
+  const filteredWilayas = WILAYAS.filter(w => w.toLowerCase().includes(wilayaQuery.trim().toLowerCase()));
+  const quotaText = isAgent
+    ? 'Agent · annonces illimitées'
+    : `${Math.max(MAX_FREE - listingCount, 0)} annonce${MAX_FREE - listingCount > 1 ? 's' : ''} gratuite${MAX_FREE - listingCount > 1 ? 's' : ''} restante${MAX_FREE - listingCount > 1 ? 's' : ''}`;
+
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
-      {/* HEADER */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => (step > 0 ? setStep(st => st - 1) : navigation.goBack())} hitSlop={10} style={styles.headerBack}>
+          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={10} style={styles.headerBack}>
             <Text style={{ fontSize: 22, color: DARK }}>←</Text>
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>Publier une annonce</Text>
-            <Text style={styles.headerSub}>
-              Étape {step + 1} sur {STEPS.length} · {STEPS[step]}
-              {'  '}·{'  '}{isAgent ? 'Agent, illimité' : `${Math.max(MAX_FREE - listingCount, 0)} gratuite${MAX_FREE - listingCount > 1 ? 's' : ''} restante${MAX_FREE - listingCount > 1 ? 's' : ''}`}
-            </Text>
+            <Text style={styles.headerTitle}>Nouvelle annonce</Text>
+            <Text style={styles.headerSub}>{quotaText}</Text>
           </View>
-        </View>
-        <View style={styles.progressBar}>
-          <View style={[styles.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} />
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
-        {/* ÉTAPE 0 : PHOTOS */}
-        {step === 0 && (
-          <View style={styles.stepContent}>
-            <Text style={styles.sectionLabel}>Photos du bien *</Text>
-            <Text style={styles.photoHint}>
-              Les annonces avec de belles photos reçoivent beaucoup plus de contacts. Ajoutez de 1 à {MAX_PHOTOS} photos ; la première sera la photo de couverture.
-            </Text>
-            <View style={styles.photoGrid}>
-              {photos.map((ph, i) => (
-                <View key={ph.uri + i} style={styles.photoCell}>
-                  <Image source={{ uri: ph.uri }} style={styles.photoImg} />
-                  {i === 0 && <View style={styles.coverTag}><Text style={styles.coverTagText}>Couverture</Text></View>}
-                  <TouchableOpacity style={styles.photoRemove} onPress={() => removePhoto(i)} hitSlop={8}>
-                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✕</Text>
-                  </TouchableOpacity>
-                  {i > 0 && (
-                    <TouchableOpacity style={styles.photoMakeCover} onPress={() => makeCover(i)}>
-                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Couverture</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ))}
-              {photos.length < MAX_PHOTOS && (
-                <TouchableOpacity style={[styles.photoCell, styles.photoAdd]} onPress={pickPhotos}>
-                  <Text style={{ fontSize: 28, color: BLUE }}>+</Text>
-                  <Text style={{ fontSize: 12, color: BLUE, fontWeight: '700' }}>Ajouter</Text>
+        {/* Photos */}
+        <Text style={[styles.sectionLabel, { marginTop: 4 }]}>Photos *</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {photos.length < MAX_PHOTOS && (
+            <TouchableOpacity style={[styles.photoTile, styles.photoAdd]} onPress={pickPhotos}>
+              <Text style={{ fontSize: 28, color: BLUE }}>+</Text>
+              <Text style={{ fontSize: 12, color: BLUE, fontWeight: '600' }}>Ajouter</Text>
+            </TouchableOpacity>
+          )}
+          {photos.map((ph, i) => (
+            <View key={ph.uri + i} style={styles.photoTile}>
+              <Image source={{ uri: ph.uri }} style={styles.photoImg} />
+              {i === 0 && <View style={styles.coverTag}><Text style={styles.coverTagText}>Couverture</Text></View>}
+              <TouchableOpacity style={styles.photoRemove} onPress={() => removePhoto(i)} hitSlop={8}>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✕</Text>
+              </TouchableOpacity>
+              {i > 0 && (
+                <TouchableOpacity style={styles.photoMakeCover} onPress={() => makeCover(i)}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '600' }}>Couverture</Text>
                 </TouchableOpacity>
               )}
             </View>
-            <Text style={styles.photoCount}>{photos.length}/{MAX_PHOTOS} photos</Text>
-          </View>
-        )}
+          ))}
+        </ScrollView>
+        <Text style={styles.photoCount}>{photos.length}/{MAX_PHOTOS} · la première photo est la couverture</Text>
 
-        {/* ÉTAPE 1 */}
-        {step === 1 && (
-          <View style={styles.stepContent}>
-            <Text style={styles.sectionLabel}>Je souhaite</Text>
-            <View style={styles.transRow}>
-              {[{ val: 'vente', label: 'Vendre' }, { val: 'location', label: 'Louer' }].map(opt => (
-                <TouchableOpacity key={opt.val} onPress={() => update('transaction', opt.val)}
-                  style={[styles.transCard, form.transaction === opt.val && styles.transCardActive]}>
-                  <Text style={[styles.transLabel, form.transaction === opt.val && styles.transLabelActive]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+        {/* Vendre / Louer */}
+        <View style={[styles.transRow, { marginTop: 18 }]}>
+          {[{ val: 'vente', label: 'Vendre' }, { val: 'location', label: 'Louer' }].map(opt => (
+            <TouchableOpacity key={opt.val} onPress={() => update('transaction', opt.val)}
+              style={[styles.transCard, form.transaction === opt.val && styles.transCardActive]}>
+              <Text style={[styles.transLabel, form.transaction === opt.val && styles.transLabelActive]}>{opt.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
-            <Text style={styles.sectionLabel}>Type de bien *</Text>
-            <View style={styles.typeGrid}>
-              {TYPES.map(t => (
-                <TouchableOpacity key={t.key} onPress={() => update('type', t.key)}
-                  style={[styles.typeChip, form.type === t.key && styles.typeChipActive]}>
-                  <Text style={[styles.typeChipText, form.type === t.key && styles.typeChipTextActive]}>
-                    {t.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+        {/* Type */}
+        <Text style={styles.sectionLabel}>Type de bien *</Text>
+        <View style={styles.typeGrid}>
+          {TYPES.map(t => (
+            <TouchableOpacity key={t.key} onPress={() => update('type', t.key)}
+              style={[styles.typeChip, form.type === t.key && styles.typeChipActive]}>
+              <Text style={[styles.typeChipText, form.type === t.key && styles.typeChipTextActive]}>{t.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
-            <Text style={styles.sectionLabel}>Wilaya *</Text>
-            <View style={styles.wilayaGrid}>
-              {WILAYAS.map(w => (
-                <TouchableOpacity key={w} onPress={() => update('wilaya', w)}
-                  style={[styles.wilayaChip, form.wilaya === w && styles.wilayaChipActive]}>
-                  <Text style={[styles.wilayaChipText, form.wilaya === w && styles.wilayaChipTextActive]}>
-                    {w}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+        {/* Prix */}
+        <Text style={styles.sectionLabel}>{form.transaction === 'location' ? 'Loyer par mois (DA) *' : 'Prix (DA) *'}</Text>
+        <View style={styles.priceWrap}>
+          <TextInput placeholder="Ex : 8500000" value={form.price}
+            onChangeText={v => update('price', v.replace(/[^0-9]/g, ''))} keyboardType="numeric"
+            style={[styles.input, { marginBottom: 0, flex: 1, borderWidth: 0 }]} placeholderTextColor={GRAY_LT} />
+          <Text style={styles.priceSuffix}>DA</Text>
+        </View>
+        {form.price ? <Text style={styles.priceHint}>{formatPriceLabel(form.price)}</Text> : null}
 
-            <Text style={styles.sectionLabel}>Localisation précise (Google)</Text>
+        {/* Wilaya */}
+        <Text style={styles.sectionLabel}>Wilaya *</Text>
+        <TouchableOpacity style={styles.selectBtn} onPress={() => { setWilayaQuery(''); setWilayaOpen(true); }}>
+          <Text style={[styles.selectText, !form.wilaya && { color: GRAY_LT }]}>{form.wilaya || 'Choisir la wilaya'}</Text>
+          <Text style={{ color: GRAY_LT }}>▾</Text>
+        </TouchableOpacity>
+
+        {/* Chambres + surface */}
+        <Text style={styles.sectionLabel}>Chambres</Text>
+        <View style={styles.typeGrid}>
+          {['1', '2', '3', '4', '5', '6+'].map(n => {
+            const val = n === '6+' ? '6' : n;
+            return (
+              <TouchableOpacity key={n} onPress={() => update('bedrooms', form.bedrooms === val ? '' : val)}
+                style={[styles.bedChip, form.bedrooms === val && styles.typeChipActive]}>
+                <Text style={[styles.typeChipText, form.bedrooms === val && styles.typeChipTextActive]}>{n}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={styles.sectionLabel}>Surface (m²)</Text>
+        <TextInput placeholder="Ex : 90" value={form.surface} onChangeText={v => update('surface', v.replace(/[^0-9]/g, ''))}
+          keyboardType="numeric" style={styles.input} placeholderTextColor={GRAY_LT} />
+
+        {/* Téléphone */}
+        <Text style={styles.sectionLabel}>Téléphone / WhatsApp *</Text>
+        <PhoneInput value={form.phone} onChange={v => { update('phone', v); update('whatsapp', v); }} />
+
+        {/* Plus de détails (facultatif) */}
+        <TouchableOpacity onPress={() => setMoreOpen(o => !o)} style={styles.moreBtn}>
+          <Text style={styles.moreBtnText}>{moreOpen ? '− Masquer les précisions' : '+ Ajouter des précisions (facultatif)'}</Text>
+        </TouchableOpacity>
+        {moreOpen && (
+          <View>
+            <Text style={styles.sectionLabel}>Titre</Text>
+            <TextInput placeholder="Généré automatiquement si vide" value={form.title}
+              onChangeText={v => update('title', v)} style={styles.input} placeholderTextColor={GRAY_LT} />
+            <Text style={styles.sectionLabel}>Nombre de pièces</Text>
+            <TextInput placeholder="Ex : 4" value={form.rooms} onChangeText={v => update('rooms', v.replace(/[^0-9]/g, ''))}
+              keyboardType="numeric" style={styles.input} placeholderTextColor={GRAY_LT} />
+            <Text style={styles.sectionLabel}>Description</Text>
+            <TextInput placeholder="Décrivez votre bien…" value={form.description}
+              onChangeText={v => update('description', v)} style={[styles.input, styles.textarea]} multiline
+              placeholderTextColor={GRAY_LT} textAlignVertical="top" />
+            <Text style={styles.sectionLabel}>Quartier / adresse (sur la carte)</Text>
             <GooglePlacesAutocomplete
-              placeholder="Quartier, rue, commune..."
+              placeholder="Quartier, rue, commune…"
               onPress={(data, details) => {
                 const components = details?.address_components ?? [];
                 let commune = '', quartier = '';
@@ -454,124 +495,48 @@ export function PostScreen({ navigation }: any) {
           </View>
         )}
 
-        {/* ÉTAPE 2 */}
-        {step === 2 && (
-          <View style={styles.stepContent}>
-            <Text style={styles.sectionLabel}>Titre de l&apos;annonce</Text>
-            <TextInput placeholder="Ex: Appartement F3 rénové avec vue mer..."
-              value={form.title} onChangeText={v => update('title', v)}
-              style={styles.input} placeholderTextColor={GRAY_LT} />
-
-            <Text style={styles.sectionLabel}>Prix (DA) *</Text>
-            <View style={styles.priceWrap}>
-              <TextInput placeholder="Ex: 8500000" value={form.price}
-                onChangeText={v => update('price', v)} keyboardType="numeric"
-                style={[styles.input, { marginBottom: 0, flex: 1 }]}
-                placeholderTextColor={GRAY_LT} />
-              <Text style={styles.priceSuffix}>DA</Text>
-            </View>
-            {form.price ? <Text style={styles.priceHint}>{formatPriceLabel(form.price)}</Text> : null}
-
-            <View style={styles.specsRow}>
-              {[
-                { key: 'surface',  label: 'Surface (m²)', ph: '90' },
-                { key: 'rooms',    label: 'Pièces',       ph: '4'  },
-              ].map(f => (
-                <View key={f.key} style={{ flex: 1 }}>
-                  <Text style={styles.sectionLabel}>{f.label}</Text>
-                  <TextInput placeholder={f.ph} value={(form as any)[f.key]}
-                    onChangeText={v => update(f.key, v)} keyboardType="numeric"
-                    style={[styles.input, { textAlign: 'center' }]}
-                    placeholderTextColor={GRAY_LT} />
-                </View>
-              ))}
-            </View>
-
-            <Text style={styles.sectionLabel}>Chambres</Text>
-            <View style={styles.typeGrid}>
-              {['1', '2', '3', '4', '5', '6+'].map(n => {
-                const val = n === '6+' ? '6' : n;
-                return (
-                  <TouchableOpacity key={n} onPress={() => update('bedrooms', form.bedrooms === val ? '' : val)}
-                    style={[styles.bedChip, form.bedrooms === val && styles.typeChipActive]}>
-                    <Text style={[styles.typeChipText, form.bedrooms === val && styles.typeChipTextActive]}>{n}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.sectionLabel}>Description</Text>
-            <TextInput placeholder="Décrivez votre bien..."
-              value={form.description} onChangeText={v => update('description', v)}
-              style={[styles.input, styles.textarea]} multiline numberOfLines={4}
-              placeholderTextColor={GRAY_LT} textAlignVertical="top" />
-          </View>
-        )}
-
-        {/* ÉTAPE 3 */}
-        {step === 3 && (
-          <View style={styles.stepContent}>
-            <Text style={styles.sectionLabel}>Téléphone *</Text>
-            <PhoneInput value={form.phone} onChange={v => update('phone', v)} />
-
-            <Text style={styles.sectionLabel}>WhatsApp (optionnel)</Text>
-            <PhoneInput value={form.whatsapp} onChange={v => update('whatsapp', v)} placeholder="Si différent du téléphone" />
-
-            <View style={styles.recap}>
-              <Text style={styles.recapTitle}>Récapitulatif</Text>
-              {[
-                { l: 'Transaction', v: form.transaction === 'vente' ? 'Vente' : 'Location' },
-                { l: 'Type',        v: form.type     },
-                { l: 'Wilaya',      v: form.wilaya   },
-                form.commune ? { l: 'Commune', v: form.commune } : null,
-                { l: 'Prix',        v: formatPriceLabel(form.price) },
-                form.surface  ? { l: 'Surface', v: `${form.surface} m²` } : null,
-              ].filter(Boolean).map((row: any, i) => (
-                <View key={i} style={styles.recapRow}>
-                  <Text style={styles.recapLabel}>{row.l}</Text>
-                  <Text style={styles.recapValue}>{row.v}</Text>
-                </View>
-              ))}
-            </View>
-
-            {!isAgent && listingCount === MAX_FREE - 1 && (
-              <View style={styles.warningBox}>
-                <Text style={styles.warningText}>
-                  Attention : c&apos;est votre dernière annonce gratuite. Au-delà, un abonnement Pro sera requis.
-                </Text>
-              </View>
-            )}
+        {!isAgent && listingCount === MAX_FREE - 1 && (
+          <View style={styles.warningBox}>
+            <Text style={styles.warningText}>C&apos;est votre dernière annonce gratuite. Au-delà, l&apos;offre agent est nécessaire.</Text>
           </View>
         )}
       </ScrollView>
 
-      {/* FOOTER */}
+      {/* Bouton unique */}
       <View style={[styles.footer, { paddingBottom: insets.bottom || 16 }]}>
-        {step > 0 && (
-          <TouchableOpacity style={styles.backBtn} onPress={() => setStep(s => s - 1)}>
-            <Text style={styles.backBtnText}>Retour</Text>
-          </TouchableOpacity>
-        )}
-        {step < STEPS.length - 1 ? (
-          <TouchableOpacity
-            style={[styles.nextBtn, !canGoNext() && styles.nextBtnDisabled]}
-            onPress={() => canGoNext() && setStep(s => s + 1)}
-            disabled={!canGoNext()}>
-            <Text style={styles.nextBtnText}>Continuer</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.submitBtn} onPress={submit} disabled={loading}>
-            {loading
-              ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <ActivityIndicator color="#fff" />
-                  {!!uploadLabel && <Text style={styles.nextBtnText}>{uploadLabel}</Text>}
-                </View>
-              : <Text style={styles.nextBtnText}>Publier l&apos;annonce</Text>
-            }
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity style={[styles.submitBtn, { flex: 1 }, !canSubmit && styles.nextBtnDisabled]} onPress={submit} disabled={loading}>
+          {loading
+            ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ActivityIndicator color="#fff" />
+                {!!uploadLabel && <Text style={styles.nextBtnText}>{uploadLabel}</Text>}
+              </View>
+            : <Text style={styles.nextBtnText}>Publier l&apos;annonce</Text>}
+        </TouchableOpacity>
       </View>
-    </View>
+
+      {/* Choix de la wilaya */}
+      <Modal visible={wilayaOpen} animationType="slide" onRequestClose={() => setWilayaOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: insets.top + 8 }}>
+          <View style={styles.modalHead}>
+            <Text style={styles.headerTitle}>Wilaya</Text>
+            <TouchableOpacity onPress={() => setWilayaOpen(false)} hitSlop={10}><Text style={{ fontSize: 15, color: BLUE, fontWeight: '600' }}>Fermer</Text></TouchableOpacity>
+          </View>
+          <TextInput placeholder="Rechercher…" value={wilayaQuery} onChangeText={setWilayaQuery}
+            style={[styles.input, { marginHorizontal: 16 }]} placeholderTextColor={GRAY_LT} autoFocus />
+          <FlatList
+            data={filteredWilayas}
+            keyExtractor={w => w}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+            renderItem={({ item }) => (
+              <TouchableOpacity style={styles.wilayaRow} onPress={() => { update('wilaya', item); setWilayaOpen(false); }}>
+                <Text style={[styles.wilayaRowText, form.wilaya === item && { color: BLUE, fontWeight: '700' }]}>{item}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      </Modal>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -589,6 +554,14 @@ const styles = StyleSheet.create({
   coverTagText:  { color: '#fff', fontSize: 10, fontWeight: '800' },
   photoCount:    { marginTop: 10, fontSize: 12, color: GRAY },
 
+  photoTile:    { width: 96, height: 96, borderRadius: 10, overflow: 'hidden', backgroundColor: '#E5E7EB' },
+  selectBtn:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: BORDER, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 },
+  selectText:   { fontSize: 14, color: DARK },
+  moreBtn:      { marginTop: 22, paddingVertical: 10 },
+  moreBtnText:  { fontSize: 13, fontWeight: '600', color: BLUE },
+  modalHead:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10 },
+  wilayaRow:    { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
+  wilayaRowText:{ fontSize: 15, color: DARK },
   header:       { backgroundColor: '#fff', paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: BORDER },
   headerBack:   { width: 36, height: 36, justifyContent: 'center' },
   headerTop:    { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },

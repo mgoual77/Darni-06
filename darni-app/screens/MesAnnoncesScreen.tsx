@@ -94,7 +94,9 @@ export function MesAnnoncesScreen({ navigation, route }: any) {
                 'Boost impossible',
                 r.reason === 'unavailable'
                   ? "Cette annonce est déjà boostée ou n'est pas active."
-                  : 'Une erreur est survenue. Réessayez dans un instant.',
+                  : r.reason === 'agent_only'
+                    ? 'Le boost est réservé aux comptes agent / agence.'
+                    : 'Une erreur est survenue. Réessayez dans un instant.',
               );
               return;
             }
