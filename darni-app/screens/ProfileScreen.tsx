@@ -69,7 +69,7 @@ export function ProfileScreen({ navigation }: any) {
   const [saving,      setSaving]      = useState(false);
   const [savedMsg,    setSavedMsg]    = useState('');
 
-  useEffect(() => {
+  const loadAll = React.useCallback(() => {
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user);
       if (data.user) {
@@ -91,6 +91,13 @@ export function ProfileScreen({ navigation }: any) {
       setLoading(false);
     });
   }, []);
+
+  // Recharge à chaque retour sur l'onglet : le compteur d'annonces reste à jour après une publication.
+  useEffect(() => {
+    loadAll();
+    const unsub = navigation?.addListener?.('focus', loadAll);
+    return unsub;
+  }, [loadAll, navigation]);
 
   const saveProfile = async () => {
     if (!user) return;

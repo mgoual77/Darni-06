@@ -12,7 +12,7 @@ export function formatShortDate(iso: string): string {
 
 export type BoostResult =
   | { ok: true; until: string }
-  | { ok: false; reason: 'unavailable' | 'error' };
+  | { ok: false; reason: 'unavailable' | 'agent_only' | 'error' };
 
 /**
  * Booste une annonce pendant 7 jours (fonction SQL boost_listing, côté serveur :
@@ -22,7 +22,8 @@ export type BoostResult =
 export async function boostListing(listingId: string): Promise<BoostResult> {
   const { data, error } = await supabase.rpc('boost_listing', { p_listing_id: listingId });
   if (error) {
-    return { ok: false, reason: error.message?.includes('boost_unavailable') ? 'unavailable' : 'error' };
+    const m = error.message ?? '';
+    return { ok: false, reason: m.includes('agent_only') ? 'agent_only' : m.includes('boost_unavailable') ? 'unavailable' : 'error' };
   }
   return { ok: true, until: data as string };
 }
