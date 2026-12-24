@@ -1,7 +1,7 @@
 /**
  * DevenirAgentScreen.tsx — Darni
  * Offre Agent : annonces illimitées, badge, fiche dans l'annuaire.
- * Offre de lancement : activation gratuite (le paiement 5,99 €/mois sera branché ensuite).
+ * Offre de lancement : activation gratuite (le paiement 2,99 €/mois sera branché ensuite).
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet, Alert, ActivityIndicator, Image } from 'react-native';
