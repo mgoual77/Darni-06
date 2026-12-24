@@ -12,6 +12,7 @@ import { smartPrice, getPhotos, buildTel, buildWA } from '../lib/format';
 import { isBoosted } from '../lib/boost';
 import { fetchFavoriteIds, toggleFavorite } from '../lib/favorites';
 import { POPULAR_WILAYAS } from '../lib/wilayas';
+import { createAlert, alertLabel } from '../lib/alerts';
 
 const TYPES = ['Appartement', 'Villa', 'Bureau', 'Local', 'Terrain', 'Autre'];
 const WILAYAS = POPULAR_WILAYAS;
@@ -152,6 +153,26 @@ export function SearchScreen({ route, navigation }: any) {
     setFilterWilaya(tmpWilaya); setPriceMin(tmpPriceMin); setPriceMax(tmpPriceMax);
     setShowFilters(false);
   };
+  const makeAlert = async () => {
+    const wilaya = filterWilaya || (WILAYAS.find(w => w.toLowerCase() === searchText.trim().toLowerCase()) ?? '');
+    const filters = { transaction: filterTransaction, type: filterType, wilaya, maxPrice: priceMax ? Number(priceMax) : null };
+    const r = await createAlert(filters, alertLabel(filters, n => smartPrice(n)));
+    if (r === 'login') {
+      Alert.alert('Connexion requise', 'Connectez-vous pour créer une alerte.', [
+        { text: 'Plus tard', style: 'cancel' },
+        { text: 'Se connecter', onPress: () => navigation.navigate('Connexion') },
+      ]);
+    } else if (r === 'empty') {
+      Alert.alert('Précisez votre recherche', 'Choisissez au moins un filtre (achat/location, type, wilaya ou prix) pour créer une alerte.');
+    } else if (r === 'limit') {
+      Alert.alert('Limite atteinte', 'Vous pouvez avoir 10 alertes. Supprimez-en une dans Plus › Mes alertes.');
+    } else if (r === 'created') {
+      Alert.alert('Alerte créée 🔔', 'Vous serez prévenu dès qu’une annonce correspond. Pensez à activer les notifications dans Plus › Mes alertes.', [
+        { text: 'OK', style: 'cancel' },
+        { text: 'Mes alertes', onPress: () => navigation.navigate('Alertes') },
+      ]);
+    } else Alert.alert('Erreur', 'Impossible de créer l’alerte. Réessayez.');
+  };
   const resetFilters = () => {
     setFilterTransaction(''); setFilterType(''); setFilterWilaya('');
     setPriceMin(''); setPriceMax('');
@@ -268,6 +289,9 @@ export function SearchScreen({ route, navigation }: any) {
             </TouchableOpacity>
           </ScrollView>
         )}
+        <TouchableOpacity onPress={makeAlert} style={styles.alertBtn}>
+          <Text style={styles.alertBtnText}>🔔 Créer une alerte pour cette recherche</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Sort dropdown */}
@@ -465,6 +489,8 @@ export function SearchScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  alertBtn:     { marginHorizontal: 16, marginTop: 6, marginBottom: 2, alignSelf: 'flex-start', backgroundColor: '#EEF2FF', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: '#C7D2FE' },
+  alertBtnText: { fontSize: 12, fontWeight: '600', color: BLUE },
   container: { flex: 1, backgroundColor: BG },
 
   header: { backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: BORDER },

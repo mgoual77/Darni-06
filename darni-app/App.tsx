@@ -24,6 +24,7 @@ import { MapScreen }            from './screens/MapScreen';
 import { AboutScreen }          from './screens/AboutScreen';
 import { SettingsScreen }       from './screens/SettingsScreen';
 import { DevenirAgentScreen }   from './screens/DevenirAgentScreen';
+import { AlertsScreen }         from './screens/AlertsScreen';
 import { NotificationsPrompt }  from './components/NotificationsPrompt';
 import { ResetPasswordScreen }  from './screens/ResetPasswordScreen';
 import { supabase }             from './lib/supabase';
@@ -217,6 +218,7 @@ export default function App() {
               <Stack.Screen name="About"         component={AboutScreen}         />
               <Stack.Screen name="Settings"      component={SettingsScreen}      />
               <Stack.Screen name="DevenirAgent"  component={DevenirAgentScreen}  />
+              <Stack.Screen name="Alertes"       component={AlertsScreen}        />
             </>
           ) : (
             <Stack.Screen name="Login" component={LoginScreen} />
